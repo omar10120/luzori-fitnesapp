@@ -51,4 +51,8 @@ class Program extends Model
     {
         return $this->belongsTo(Advice::class);
     }
+    public function dailyMails()
+    {
+        return $this->hasMany(DailyMail::class);
+    }
 }

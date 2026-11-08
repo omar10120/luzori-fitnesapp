@@ -7,6 +7,8 @@ use App\Http\Resources\ProgramResource;
 use App\Models\Program;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Diet;  
+use App\Models\DailyMail; 
 
 class ProgramController extends Controller
 {
@@ -54,10 +56,12 @@ class ProgramController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate($this->rules());
+        
         $days = $validated['days'] ?? [];
-        unset($validated['days']);
+        $dailyMails = $validated['daily_mails'] ?? [];
+        unset($validated['days'], $validated['daily_mails']);
 
-        $program = DB::transaction(function () use ($validated, $days) {
+        $program = DB::transaction(function () use ($validated, $days, $dailyMails) {
             $program = Program::create([
                 ...$validated,
                 'user_id' => auth()->id(),
@@ -65,7 +69,10 @@ class ProgramController extends Controller
 
             $program->days()->createMany($days);
 
-            return $program->load('days');
+            // Handle the Daily Mails
+            $this->handleDailyMails($program, $dailyMails);
+
+            return $program->load('days', 'dailyMails.diets');
         });
 
         return json_custom_response([
@@ -87,10 +94,13 @@ class ProgramController extends Controller
         }
 
         $daysWereProvided = array_key_exists('days', $validated);
+        $mailsWereProvided = array_key_exists('daily_mails', $validated);
+        
         $days = $validated['days'] ?? [];
-        unset($validated['id'], $validated['days']);
+        $dailyMails = $validated['daily_mails'] ?? [];
+        unset($validated['id'], $validated['days'], $validated['daily_mails']);
 
-        $program = DB::transaction(function () use ($program, $validated, $days, $daysWereProvided) {
+        $program = DB::transaction(function () use ($program, $validated, $days, $daysWereProvided, $dailyMails, $mailsWereProvided) {
             $program->update($validated);
 
             if ($daysWereProvided) {
@@ -98,7 +108,15 @@ class ProgramController extends Controller
                 $program->days()->createMany($days);
             }
 
-            return $program->load('days');
+            if ($mailsWereProvided) {
+                // Delete old daily mails (Cascade will delete pivot records automatically)
+                $program->dailyMails()->delete();
+                
+                // Re-create them
+                $this->handleDailyMails($program, $dailyMails);
+            }
+
+            return $program->load('days', 'dailyMails.diets');
         });
 
         return json_custom_response([
@@ -144,6 +162,23 @@ class ProgramController extends Controller
             'days.*.diet_id' => ['nullable', 'integer', 'exists:diets,id'],
             'days.*.water_goal_ml' => ['nullable', 'integer', 'min:0'],
             'days.*.steps_goal' => ['nullable', 'integer', 'min:0'],
+
+            // --- NEW RULES FOR DAILY MAILS ---
+            'daily_mails' => ['sometimes', 'array'],
+            'daily_mails.*.title' => ['required', 'string', 'max:255'],
+            'daily_mails.*.time' => ['required', 'date_format:H:i'],
+            'daily_mails.*.diet_ids' => ['sometimes', 'array'],
+            'daily_mails.*.diet_ids.*' => ['integer', 'exists:diets,id'],
+            
+            // Rules for creating new diets inside the program API
+            'daily_mails.*.new_diets' => ['sometimes', 'array'],
+            'daily_mails.*.new_diets.*.title' => ['required', 'string', 'max:255'],
+            'daily_mails.*.new_diets.*.calories' => ['nullable', 'numeric'],
+            'daily_mails.*.new_diets.*.protein' => ['nullable', 'numeric'],
+            'daily_mails.*.new_diets.*.carbs' => ['nullable', 'numeric'],
+            'daily_mails.*.new_diets.*.fat' => ['nullable', 'numeric'],
+            'daily_mails.*.new_diets.*.description' => ['nullable', 'string'],
+            'daily_mails.*.new_diets.*.ingredients' => ['nullable', 'string'],
         ];
     }
     public function getDayDetail(Request $request)
@@ -202,4 +237,56 @@ class ProgramController extends Controller
         ]);
 
     }
+    private function handleDailyMails(Program $program, array $dailyMails): void
+    {
+        foreach ($dailyMails as $mailData) {
+            $dietIds = $mailData['diet_ids'] ?? [];
+
+            // 1. Create new diets if provided in the payload
+            if (!empty($mailData['new_diets'])) {
+                foreach ($mailData['new_diets'] as $newDietData) {
+                    $newDiet = Diet::create([
+                        'user_id'     => auth()->id(),
+                        'title'       => $newDietData['title'],
+                        'slug'        => \Illuminate\Support\Str::slug($newDietData['title']) . '-' . auth()->id() . '-' . time(),
+                        'calories'    => $newDietData['calories'] ?? null,
+                        'protein'     => $newDietData['protein'] ?? null,
+                        'carbs'       => $newDietData['carbs'] ?? null,
+                        'fat'         => $newDietData['fat'] ?? null,
+                        'description' => $newDietData['description'] ?? null,
+                        'ingredients' => $newDietData['ingredients'] ?? null,
+                        'status'      => 'active',
+                        'visibility'  => 'private',
+                    ]);
+                    $dietIds[] = $newDiet->id;
+                }
+            }
+
+            // 2. Security Check: Ensure all diet IDs exist and belong to user/admin
+            if (!empty($dietIds)) {
+                $validCount = Diet::whereIn('id', $dietIds)
+                    ->where(function ($q) {
+                        $q->whereNull('user_id')->orWhere('user_id', auth()->id());
+                    })->count();
+
+                if ($validCount !== count($dietIds)) {
+                    throw new \Exception('One or more diets are invalid or do not belong to you.');
+                }
+            }
+
+            // 3. Create the Daily Mail
+            $dailyMail = $program->dailyMails()->create([
+                'user_id' => auth()->id(),
+                'title'   => $mailData['title'],
+                'time'    => $mailData['time'],
+                'status'  => true
+            ]);
+
+            // 4. Attach the Diets
+            if (!empty($dietIds)) {
+                $dailyMail->diets()->sync($dietIds);
+            }
+        }
+    }
+
 }
