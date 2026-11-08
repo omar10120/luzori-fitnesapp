@@ -22,19 +22,20 @@ class ProgramResource extends JsonResource
             // Days array
             'days' => ProgramDayResource::collection($this->whenLoaded('days')),
 
+            
             // ADDED: Daily Mails array
-            'daily_mails' => $this->whenLoaded('dailyMails', function() {
-                return $this->dailyMails->map(function($mail) {
-                    return [
-                        'id' => $mail->id,
-                        'title' => $mail->title,
-                        'time' => $mail->time,
-                        'status' => (bool) $mail->status,
-                        // Load the attached diets using the existing DietResource
-                        'diets' => \App\Http\Resources\DietResource::collection($mail->diets),
-                    ];
-                });
-            }),
+            // 'daily_mails' => $this->whenLoaded('dailyMails', function() {
+            //     return $this->dailyMails->map(function($mail) {
+            //         return [
+            //             'id' => $mail->id,
+            //             'title' => $mail->title,
+            //             'time' => $mail->time,
+            //             'status' => (bool) $mail->status,
+            //             // Load the attached diets using the existing DietResource
+            //             'diets' => \App\Http\Resources\DietResource::collection($mail->diets),
+            //         ];
+            //     });
+            // }),
 
             // Summary counts for the UI
             'summary' => $this->whenLoaded('days', function() {

@@ -5,10 +5,11 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProgramResource;
 use App\Models\Program;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use App\Models\Diet;  
 use App\Models\DailyMail; 
+use App\Models\ProgramDay; // <-- Added
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProgramController extends Controller
 {
@@ -40,9 +41,14 @@ class ProgramController extends Controller
             'id' => ['required', 'integer'],
         ]);
 
-        $program = Program::with('days')
-            ->where('user_id', auth()->id())
-            ->find($request->id);
+        // Load the complete nested structure for the Program Detail
+        $program = Program::with([
+            'days.workout.workoutDay.workoutDayExercise.exercise', 
+            'days.diet',                                           
+            'days.dailyMails.diets'                                
+        ])
+        ->where('user_id', auth()->id())
+        ->find($request->id);
 
         if (!$program) {
             return json_message_response(__('message.not_found_entry', ['name' => __('message.program')]), 404);
@@ -58,21 +64,56 @@ class ProgramController extends Controller
         $validated = $request->validate($this->rules());
         
         $days = $validated['days'] ?? [];
-        $dailyMails = $validated['daily_mails'] ?? [];
-        unset($validated['days'], $validated['daily_mails']);
+        unset($validated['days']);
 
-        $program = DB::transaction(function () use ($validated, $days, $dailyMails) {
+        $program = DB::transaction(function () use ($validated, $days) {
             $program = Program::create([
                 ...$validated,
                 'user_id' => auth()->id(),
             ]);
 
-            $program->days()->createMany($days);
+            $expandedDays = [];
 
-            // Handle the Daily Mails
-            $this->handleDailyMails($program, $dailyMails);
+            // --- SMART AUTO-GENERATION LOGIC ---
+            if ($program->frequency === 'daily' && count($days) > 0) {
+                $dailyTemplate = $days[0];
+                
+                // Loop through every week in the program
+                for ($w = 1; $w <= $program->duration_weeks; $w++) {
+                    // Create 7 days for this week
+                    for ($i = 1; $i <= 7; $i++) {
+                        $newDay = $dailyTemplate;
+                        $newDay['week_number'] = $w;
+                        $newDay['day_of_week'] = $i;
+                        $expandedDays[] = $newDay;
+                    }
+                }
+                $days = $expandedDays;
 
-            return $program->load('days', 'dailyMails.diets');
+            } elseif ($program->frequency === 'weekly' && count($days) > 0) {
+                // Loop through every week in the program
+                for ($w = 1; $w <= $program->duration_weeks; $w++) {
+                    // Apply the weekly template to this week
+                    foreach ($days as $weeklyDayTemplate) {
+                        $newDay = $weeklyDayTemplate;
+                        $newDay['week_number'] = $w;
+                        $expandedDays[] = $newDay;
+                    }
+                }
+                $days = $expandedDays;
+            }
+            // Note: 'custom' frequency skips this expansion and saves exactly what the app sent.
+
+            // Loop through and save days + nested daily mails
+            foreach ($days as $dayData) {
+                $dailyMails = $dayData['daily_mails'] ?? [];
+                unset($dayData['daily_mails']);
+
+                $programDay = $program->days()->create($dayData);
+                $this->handleDailyMails($programDay, $dailyMails);
+            }
+
+            return $program->load('days.dailyMails.diets');
         });
 
         return json_custom_response([
@@ -94,29 +135,49 @@ class ProgramController extends Controller
         }
 
         $daysWereProvided = array_key_exists('days', $validated);
-        $mailsWereProvided = array_key_exists('daily_mails', $validated);
-        
         $days = $validated['days'] ?? [];
-        $dailyMails = $validated['daily_mails'] ?? [];
-        unset($validated['id'], $validated['days'], $validated['daily_mails']);
+        unset($validated['id'], $validated['days']);
 
-        $program = DB::transaction(function () use ($program, $validated, $days, $daysWereProvided, $dailyMails, $mailsWereProvided) {
+        $program = DB::transaction(function () use ($program, $validated, $days, $daysWereProvided) {
             $program->update($validated);
 
             if ($daysWereProvided) {
                 $program->days()->delete();
-                $program->days()->createMany($days);
-            }
-
-            if ($mailsWereProvided) {
-                // Delete old daily mails (Cascade will delete pivot records automatically)
-                $program->dailyMails()->delete();
                 
-                // Re-create them
-                $this->handleDailyMails($program, $dailyMails);
+                $expandedDays = [];
+                // --- SMART AUTO-GENERATION LOGIC ---
+                if ($program->frequency === 'daily' && count($days) > 0) {
+                    $dailyTemplate = $days[0];
+                    for ($w = 1; $w <= $program->duration_weeks; $w++) {
+                        for ($i = 1; $i <= 7; $i++) {
+                            $newDay = $dailyTemplate;
+                            $newDay['week_number'] = $w;
+                            $newDay['day_of_week'] = $i;
+                            $expandedDays[] = $newDay;
+                        }
+                    }
+                    $days = $expandedDays;
+                } elseif ($program->frequency === 'weekly' && count($days) > 0) {
+                    for ($w = 1; $w <= $program->duration_weeks; $w++) {
+                        foreach ($days as $weeklyDayTemplate) {
+                            $newDay = $weeklyDayTemplate;
+                            $newDay['week_number'] = $w;
+                            $expandedDays[] = $newDay;
+                        }
+                    }
+                    $days = $expandedDays;
+                }
+
+                foreach ($days as $dayData) {
+                    $dailyMails = $dayData['daily_mails'] ?? [];
+                    unset($dayData['daily_mails']);
+
+                    $programDay = $program->days()->create($dayData);
+                    $this->handleDailyMails($programDay, $dailyMails);
+                }
             }
 
-            return $program->load('days', 'dailyMails.diets');
+            return $program->load('days.dailyMails.diets');
         });
 
         return json_custom_response([
@@ -124,7 +185,6 @@ class ProgramController extends Controller
             'data' => new ProgramResource($program),
         ]);
     }
-
     public function destroy(Request $request)
     {
         $request->validate([
@@ -141,7 +201,7 @@ class ProgramController extends Controller
         return json_message_response(__('message.delete_form', ['form' => __('message.program')]));
     }
 
-    private function rules(bool $updating = false): array
+        private function rules(bool $updating = false): array
     {
         $required = $updating ? 'sometimes' : 'required';
 
@@ -153,7 +213,9 @@ class ProgramController extends Controller
             'frequency' => ['sometimes', 'in:daily,weekly,custom'],
             'start_date' => ['sometimes', 'date'],
             'days' => [$updating ? 'sometimes' : 'required', 'array'],
-            'days.*' => ['array:week_number,day_of_week,specific_date,type,workout_id,diet_id,water_goal_ml,steps_goal'],
+            
+            'days.*' => ['array:week_number,day_of_week,specific_date,type,workout_id,diet_id,water_goal_ml,steps_goal,daily_mails'],
+            
             'days.*.week_number' => ['nullable', 'integer', 'min:1'],
             'days.*.day_of_week' => ['nullable', 'integer', 'between:1,7'],
             'days.*.specific_date' => ['nullable', 'date'],
@@ -163,24 +225,25 @@ class ProgramController extends Controller
             'days.*.water_goal_ml' => ['nullable', 'integer', 'min:0'],
             'days.*.steps_goal' => ['nullable', 'integer', 'min:0'],
 
-            // --- NEW RULES FOR DAILY MAILS ---
-            'daily_mails' => ['sometimes', 'array'],
-            'daily_mails.*.title' => ['required', 'string', 'max:255'],
-            'daily_mails.*.time' => ['required', 'date_format:H:i'],
-            'daily_mails.*.diet_ids' => ['sometimes', 'array'],
-            'daily_mails.*.diet_ids.*' => ['integer', 'exists:diets,id'],
+            // --- RULES FOR NESTED DAILY MAILS (Inside Days) ---
+            'days.*.daily_mails' => ['sometimes', 'array'],
+            'days.*.daily_mails.*.title' => ['required', 'string', 'max:255'],
+            'days.*.daily_mails.*.time' => ['required', 'date_format:H:i'],
+            'days.*.daily_mails.*.diet_ids' => ['sometimes', 'array'],
+            'days.*.daily_mails.*.diet_ids.*' => ['integer', 'exists:diets,id'],
             
             // Rules for creating new diets inside the program API
-            'daily_mails.*.new_diets' => ['sometimes', 'array'],
-            'daily_mails.*.new_diets.*.title' => ['required', 'string', 'max:255'],
-            'daily_mails.*.new_diets.*.calories' => ['nullable', 'numeric'],
-            'daily_mails.*.new_diets.*.protein' => ['nullable', 'numeric'],
-            'daily_mails.*.new_diets.*.carbs' => ['nullable', 'numeric'],
-            'daily_mails.*.new_diets.*.fat' => ['nullable', 'numeric'],
-            'daily_mails.*.new_diets.*.description' => ['nullable', 'string'],
-            'daily_mails.*.new_diets.*.ingredients' => ['nullable', 'string'],
+            'days.*.daily_mails.*.new_diets' => ['sometimes', 'array'],
+            'days.*.daily_mails.*.new_diets.*.title' => ['required', 'string', 'max:255'],
+            'days.*.daily_mails.*.new_diets.*.calories' => ['nullable', 'numeric'],
+            'days.*.daily_mails.*.new_diets.*.protein' => ['nullable', 'numeric'],
+            'days.*.daily_mails.*.new_diets.*.carbs' => ['nullable', 'numeric'],
+            'days.*.daily_mails.*.new_diets.*.fat' => ['nullable', 'numeric'],
+            'days.*.daily_mails.*.new_diets.*.description' => ['nullable', 'string'],
+            'days.*.daily_mails.*.new_diets.*.ingredients' => ['nullable', 'string'],
         ];
     }
+
     public function getDayDetail(Request $request)
     {
         $request->validate([
@@ -196,8 +259,6 @@ class ProgramController extends Controller
         $targetDate = \Carbon\Carbon::parse($request->date);
         
         // 1. Calculate the Week Number
-        // If the program has a start date, calculate the difference in weeks. 
-        // Otherwise, assume it's Week 1.
         $weekNumber = 1;
         if ($program->start_date) {
             $startDate = \Carbon\Carbon::parse($program->start_date);
@@ -227,17 +288,19 @@ class ProgramController extends Controller
             ]);
         }
 
-       return json_custom_response([
-            'data' => new \App\Http\Resources\ProgramDayResource(
-                $programDay->load([
-                    'workout.workoutDay.workoutDayExercise.exercise', 
-                    'diet'
-                ])
-            ),
+        // Load the workout, diet, AND the daily mails for this specific day
+        $programDay->load([
+            'workout.workoutDay.workoutDayExercise.exercise', 
+            'diet',
+            'dailyMails.diets' // <-- Load daily mails here
         ]);
 
+        return json_custom_response([
+            'data' => new \App\Http\Resources\ProgramDayResource($programDay),
+        ]);
     }
-    private function handleDailyMails(Program $program, array $dailyMails): void
+
+    private function handleDailyMails(ProgramDay $programDay, array $dailyMails): void
     {
         foreach ($dailyMails as $mailData) {
             $dietIds = $mailData['diet_ids'] ?? [];
@@ -274,8 +337,8 @@ class ProgramController extends Controller
                 }
             }
 
-            // 3. Create the Daily Mail
-            $dailyMail = $program->dailyMails()->create([
+            // 3. Create the Daily Mail linked to the specific Program Day
+            $dailyMail = $programDay->dailyMails()->create([
                 'user_id' => auth()->id(),
                 'title'   => $mailData['title'],
                 'time'    => $mailData['time'],
@@ -288,5 +351,4 @@ class ProgramController extends Controller
             }
         }
     }
-
 }

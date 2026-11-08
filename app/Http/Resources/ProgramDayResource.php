@@ -43,6 +43,18 @@ class ProgramDayResource extends JsonResource
                     'fat' => $this->diet->fat,
                 ];
             }),
+             'daily_mails' => $this->whenLoaded('dailyMails', function() {
+                return $this->dailyMails->map(function($mail) {
+                    return [
+                        'id' => $mail->id,
+                        'title' => $mail->title,
+                        'time' => $mail->time,
+                        'status' => (bool) $mail->status,
+                        'diets' => \App\Http\Resources\DietResource::collection($mail->diets),
+                    ];
+                });
+            }),
+            
             
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
