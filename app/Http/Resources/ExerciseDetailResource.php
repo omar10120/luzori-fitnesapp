@@ -18,6 +18,8 @@ class ExerciseDetailResource extends JsonResource
         $video_url = $this->video_url;
         if( $this->video_type == 'upload_video' ) {
             $video_url = getMediaFileExit($this, 'exercise_video') ? getSingleMedia($this, 'exercise_video', null) : null;
+        } elseif( $this->video_type == 'video_gallery' && $this->videoGallery ) {
+            $video_url = $this->videoGallery->video_url ?: $this->video_url;
         }
         $selected_bodypart = null;
         if(isset($this->bodypart_ids)) {

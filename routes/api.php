@@ -30,7 +30,7 @@ Route::get('language-table-list',[API\LanguageTableController::class, 'getList']
 Route::get('get-macro-nutrient',[API\DashboardController::class,'getMacroNurtrient']);
 
     Route::get('get-setting',[ API\DashboardController::class, 'getSetting']);
-    Route::get('dashboard-detail',[ API\DashboardController::class, 'dashboard']);
+    Route::get('dashboard-detail',[ API\DashboardController::class, 'dashboard'])->name('api.dashboard.detail');
 
     Route::get('equipment-list', [ API\EquipmentController::class, 'getList' ]);
 

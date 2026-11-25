@@ -37,6 +37,9 @@ class ExerciseRequest extends FormRequest
                     'level_id' => 'required',
                     'exercise_image' => 'nullable|image|mimes:jpg,jpeg,png',
                     'seconds_per_rep' => 'nullable|numeric|min:0',
+                    'video_type' => 'nullable|in:url,upload_video,video_gallery',
+                    'video_gallery_id' => 'nullable|required_if:video_type,video_gallery|exists:video_galleries,id',
+                    'video_url' => 'nullable|string',
                 ];
                 break;
             case 'patch':
@@ -45,6 +48,9 @@ class ExerciseRequest extends FormRequest
                     'level_id' => 'required',
                     'exercise_image' => 'nullable|image|mimes:jpg,jpeg,png',
                     'seconds_per_rep' => 'nullable|numeric|min:0',
+                    'video_type' => 'nullable|in:url,upload_video,video_gallery',
+                    'video_gallery_id' => 'nullable|required_if:video_type,video_gallery|exists:video_galleries,id',
+                    'video_url' => 'nullable|string',
                 ];
                 break;
         }

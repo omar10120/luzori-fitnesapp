@@ -28,6 +28,7 @@ use App\Http\Controllers\BodyPartController;
 use App\Http\Controllers\ClassScheduleController;
 use App\Http\Controllers\WorkoutController;
 use App\Http\Controllers\ExerciseController;
+use App\Http\Controllers\VideoGalleryController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PackageController;
 
@@ -116,11 +117,11 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
 	Route::get('changeStatus', [ HomeController::class, 'changeStatus'])->name('changeStatus');
 
     // Users Module
-    Route::resource('users', UserController::class);
+    Route::resource('users', UserController::class)->except(['show']);
     Route::get('download-user-report/{fileType?}', [UserController::class, 'downloadUserReport'])->where('fileType', 'xlsx|xls|csv|ods|html')->name('download.user.report');
     Route::get('download-user-report-pdf', [UserController::class, 'downloadUserReportPdf'])->name('download.user.report.pdf');
     Route::get('search-client', [UserController::class, 'searchClient'])->name('user.search');
-    Route::get('users/{id}/{tab?}/', [UserController::class, 'show'])->name('users.show');
+    Route::get('users/{id}/{tab?}/', [UserController::class, 'show'])->name('admin.users.show');
 
     Route::resource('equipment', EquipmentController::class);
 
@@ -163,6 +164,9 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
     Route::resource('bodypart', BodyPartController::class);
 
     Route::resource('exercise', ExerciseController::class);
+
+    Route::resource('videogallery', VideoGalleryController::class)->except(['show', 'create', 'edit']);
+    Route::get('videogallery-list-json', [VideoGalleryController::class, 'listJson'])->name('videogallery.list.json');
 
     Route::resource('workout', WorkoutController::class);
 

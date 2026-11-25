@@ -93,6 +93,16 @@ class ExerciseController extends Controller
         unset($data['minute']);
         unset($data['second']);
 
+        if (($data['video_type'] ?? null) === 'video_gallery') {
+            $gallery = \App\Models\VideoGallery::find($request->video_gallery_id);
+            if ($gallery) {
+                $data['video_gallery_id'] = $gallery->id;
+                $data['video_url'] = $gallery->video_url;
+            }
+        } else {
+            $data['video_gallery_id'] = null;
+        }
+
         $exercise = Exercise::create($data);
     
         storeMediaFile($exercise,$request->exercise_image, 'exercise_image');
@@ -127,7 +137,7 @@ class ExerciseController extends Controller
             return redirect()->back()->withErrors($message);
         }
 
-        $data = Exercise::findOrFail($id);
+        $data = Exercise::with('videoGallery')->findOrFail($id);
         $pageTitle = __('message.update_form_title',[ 'form' => __('message.exercise') ]);
 
         $selected_bodypart = [];
@@ -188,6 +198,16 @@ class ExerciseController extends Controller
         unset($data['hours']);
         unset($data['minute']);
         unset($data['second']);
+
+        if (($data['video_type'] ?? null) === 'video_gallery') {
+            $gallery = \App\Models\VideoGallery::find($request->video_gallery_id);
+            if ($gallery) {
+                $data['video_gallery_id'] = $gallery->id;
+                $data['video_url'] = $gallery->video_url;
+            }
+        } else {
+            $data['video_gallery_id'] = null;
+        }
 
         $exercise->fill($data)->update();           
 

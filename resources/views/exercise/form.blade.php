@@ -1,3 +1,137 @@
+@push('styles')
+<style>
+    .vg-dropzone {
+        border: 2px dashed #c5c5c5;
+        border-radius: 12px;
+        padding: 1.25rem;
+        text-align: center;
+        background: #fafafa;
+        transition: border-color .2s, background .2s;
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: .5rem;
+    }
+    .vg-dropzone.is-dragover {
+        border-color: var(--bs-primary, #0d6efd);
+        background: rgba(13,110,253,.06);
+    }
+    .vg-dropzone.has-selection {
+        border-style: solid;
+        border-color: #28a745;
+        background: #f4fff7;
+    }
+    .vg-selected-preview {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        width: 100%;
+        text-align: start;
+    }
+    .vg-selected-preview img,
+    .vg-selected-preview video {
+        width: 96px;
+        height: 54px;
+        object-fit: cover;
+        border-radius: 8px;
+        background: #111;
+    }
+    .vg-drawer-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.4);
+        z-index: 1040;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .25s, visibility .25s;
+    }
+    .vg-drawer-overlay.open {
+        opacity: 1;
+        visibility: visible;
+    }
+    .vg-drawer {
+        position: fixed;
+        top: 0;
+        inset-inline-end: 0;
+        width: min(420px, 94vw);
+        height: 100vh;
+        background: #fff;
+        z-index: 1050;
+        box-shadow: -8px 0 24px rgba(0,0,0,.12);
+        transform: translateX(110%);
+        transition: transform .3s ease;
+        display: flex;
+        flex-direction: column;
+    }
+    [dir="rtl"] .vg-drawer { transform: translateX(-110%); box-shadow: 8px 0 24px rgba(0,0,0,.12); }
+    .vg-drawer.open { transform: translateX(0) !important; }
+    .vg-drawer-header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .vg-drawer-body {
+        padding: 1rem;
+        overflow-y: auto;
+        flex: 1;
+    }
+    .vg-drawer-item {
+        display: flex;
+        flex-direction: column;
+        gap: .65rem;
+        padding: .75rem;
+        border: 1px solid #eee;
+        border-radius: 12px;
+        margin-bottom: .85rem;
+        cursor: grab;
+        background: #fff;
+        transition: box-shadow .2s, border-color .2s, opacity .2s;
+        user-select: none;
+        -webkit-user-drag: element;
+    }
+    .vg-drawer-item:active { cursor: grabbing; }
+    .vg-drawer-item.is-dragging { opacity: .55; }
+    .vg-drawer-item:hover,
+    .vg-drawer-item.selected {
+        border-color: var(--bs-primary, #0d6efd);
+        box-shadow: 0 4px 14px rgba(0,0,0,.06);
+    }
+    .vg-drawer-item img,
+    .vg-drawer-item video {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        height: auto;
+        min-height: 160px;
+        object-fit: cover;
+        border-radius: 10px;
+        background: #111;
+        pointer-events: none;
+        display: block;
+    }
+    .vg-drawer-item .vg-item-name {
+        font-size: .95rem;
+        font-weight: 600;
+        margin: 0;
+        word-break: break-word;
+    }
+    body.vg-dragging .vg-drawer-overlay {
+        pointer-events: none;
+        background: rgba(0,0,0,.18);
+    }
+    body.vg-dragging .vg-dropzone {
+        border-color: var(--bs-primary, #0d6efd);
+        background: rgba(13,110,253,.08);
+        outline: 2px solid rgba(13,110,253,.35);
+        position: relative;
+        z-index: 1060;
+    }
+</style>
+@endpush
+
 @push('scripts')
 <script>
     (function ($) {
@@ -12,6 +146,8 @@
             $(".video_type").change(function () {
                 changeUploadFile(this.value)
             });
+
+            initVideoGalleryPicker();
 
             $(".select2tagsjs").select2({
                 width: "100%",
@@ -81,13 +217,205 @@
         }
         
         function changeUploadFile(type) {
-            if (jQuery.inArray(type, ['url']) !== -1) {
+            $('.video_url, .video_upload, .video_gallery_picker').addClass('d-none');
+            $('#video_url_input').prop('disabled', true);
+            $('#video_url_hidden_gallery').prop('disabled', true);
+
+            if (type === 'url') {
                 $('.video_url').removeClass('d-none');
-                $('.video_upload').addClass('d-none');
-            } else {
+                $('#video_url_input').prop('disabled', false);
+            } else if (type === 'video_gallery') {
+                $('.video_gallery_picker').removeClass('d-none');
+                $('#video_url_hidden_gallery').prop('disabled', false);
+            } else if (type === 'upload_video') {
                 $('.video_upload').removeClass('d-none');
-                $('.video_url').addClass('d-none');
             }
+        }
+
+        function initVideoGalleryPicker() {
+            var listUrl = @json(route('videogallery.list.json'));
+            var $drop = $('#vg_dropzone');
+            var $overlay = $('#vg_drawer_overlay');
+            var $drawer = $('#vg_drawer');
+            var $list = $('#vg_drawer_list');
+            var loaded = false;
+            var draggedVideo = null;
+            var dragMoved = false;
+
+            function videoFromEl($el) {
+                return {
+                    id: $el.data('id'),
+                    name: $el.data('name'),
+                    video_url: $el.data('url'),
+                    thumbnail_url: $el.data('thumb')
+                };
+            }
+
+            function openDrawer() {
+                $overlay.addClass('open');
+                $drawer.addClass('open');
+                if (!loaded) loadVideos();
+            }
+            function closeDrawer() {
+                $overlay.removeClass('open');
+                $drawer.removeClass('open');
+            }
+
+            function setSelected(video) {
+                if (!video || !video.id) return;
+                $('#video_gallery_id').val(video.id);
+                $('#video_url_hidden_gallery').val(video.video_url || '');
+                var thumb = video.thumbnail_url || video.video_url;
+                var mediaHtml = thumb
+                    ? (String(thumb).match(/\.(jpg|jpeg|png|webp|gif)(\?|$)/i)
+                        ? '<img src="'+thumb+'" alt="">'
+                        : '<video src="'+thumb+'#t=0.1" muted preload="metadata" playsinline></video>')
+                    : '';
+                $('#vg_selected_preview').html(
+                    '<div class="vg-selected-preview">'+ mediaHtml +
+                    '<div><div class="fw-semibold">'+ (video.name || '') +'</div>'+
+                    '<small class="text-muted">{{ __('message.selected_gallery_video') }}</small></div></div>'
+                );
+                $drop.addClass('has-selection');
+                $('#vg_placeholder').addClass('d-none');
+                $('#vg_selected_wrap').removeClass('d-none');
+                $list.find('.vg-drawer-item').removeClass('selected');
+                $list.find('[data-id="'+video.id+'"]').addClass('selected');
+            }
+
+            function clearSelected() {
+                $('#video_gallery_id').val('');
+                $('#video_url_hidden_gallery').val('');
+                $('#vg_selected_preview').empty();
+                $drop.removeClass('has-selection');
+                $('#vg_placeholder').removeClass('d-none');
+                $('#vg_selected_wrap').addClass('d-none');
+                $list.find('.vg-drawer-item').removeClass('selected');
+            }
+
+            function endDrag() {
+                $('body').removeClass('vg-dragging');
+                $list.find('.vg-drawer-item').removeClass('is-dragging');
+                $drop.removeClass('is-dragover');
+                draggedVideo = null;
+            }
+
+            function loadVideos() {
+                $list.html('<div class="text-center text-muted py-4">...</div>');
+                $.getJSON(listUrl).done(function (res) {
+                    loaded = true;
+                    var items = (res && res.data) ? res.data : [];
+                    if (!items.length) {
+                        $list.html('<div class="text-center text-muted py-4">{{ __('message.no_videos_yet') }}</div>');
+                        return;
+                    }
+                    var html = '';
+                    items.forEach(function (v) {
+                        var thumb = v.thumbnail_url || v.video_url || '';
+                        var media = thumb
+                            ? (String(thumb).match(/\.(jpg|jpeg|png|webp|gif)(\?|$)/i)
+                                ? '<img src="'+thumb+'" alt="" draggable="false">'
+                                : '<video src="'+thumb+'#t=0.1" muted preload="metadata" playsinline draggable="false"></video>')
+                            : '<img src="{{ asset('images/file.png') }}" alt="" draggable="false">';
+                        html += '<div class="vg-drawer-item" draggable="true" data-id="'+v.id+'" data-name="'+ $('<div>').text(v.name||'').html() +'" data-url="'+(v.video_url||'')+'" data-thumb="'+(v.thumbnail_url||'')+'">'
+                            + media + '<p class="vg-item-name">'+ $('<div>').text(v.name||'').html() +'</p></div>';
+                    });
+                    $list.html(html);
+
+                    var currentId = $('#video_gallery_id').val();
+                    if (currentId) {
+                        $list.find('[data-id="'+currentId+'"]').addClass('selected');
+                    }
+                }).fail(function () {
+                    $list.html('<div class="text-center text-danger py-4">{{ __('message.no_data_found') }}</div>');
+                });
+            }
+
+            $(document).on('click', '.vg-open-drawer', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                openDrawer();
+            });
+            $drop.on('click', function (e) {
+                if ($(e.target).closest('#vg_clear_selection, .vg-open-drawer').length) return;
+                openDrawer();
+            });
+            $('#vg_close_drawer, #vg_drawer_overlay').on('click', closeDrawer);
+            $('#vg_clear_selection').on('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearSelected();
+            });
+
+            $(document).on('click', '.vg-drawer-item', function (e) {
+                if (dragMoved) {
+                    dragMoved = false;
+                    e.preventDefault();
+                    return;
+                }
+                setSelected(videoFromEl($(this)));
+                closeDrawer();
+            });
+
+            $(document).on('dragstart', '.vg-drawer-item', function (e) {
+                dragMoved = false;
+                draggedVideo = videoFromEl($(this));
+                $(this).addClass('is-dragging');
+                $('body').addClass('vg-dragging');
+
+                var dt = e.originalEvent.dataTransfer;
+                if (dt) {
+                    dt.effectAllowed = 'copy';
+                    // text/plain works across browsers; application/json often fails
+                    dt.setData('text/plain', JSON.stringify(draggedVideo));
+                }
+            });
+
+            $(document).on('drag', '.vg-drawer-item', function () {
+                dragMoved = true;
+            });
+
+            $(document).on('dragend', '.vg-drawer-item', function () {
+                endDrag();
+            });
+
+            // Allow drop on the dropzone even while drawer is open
+            $drop.on('dragenter dragover', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.originalEvent.dataTransfer) {
+                    e.originalEvent.dataTransfer.dropEffect = 'copy';
+                }
+                $drop.addClass('is-dragover');
+            });
+
+            $drop.on('dragleave', function (e) {
+                if (!$drop[0].contains(e.relatedTarget)) {
+                    $drop.removeClass('is-dragover');
+                }
+            });
+
+            $drop.on('drop', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                $drop.removeClass('is-dragover');
+
+                var video = draggedVideo;
+                if (!video) {
+                    try {
+                        var raw = e.originalEvent.dataTransfer.getData('text/plain');
+                        video = raw ? JSON.parse(raw) : null;
+                    } catch (err) {
+                        video = null;
+                    }
+                }
+
+                if (video && video.id) {
+                    setSelected(video);
+                    closeDrawer();
+                }
+                endDrag();
+            });
         }
         if ($('.timepicker').length > 0) {
             flatpickr('.timepicker', {
@@ -206,16 +534,64 @@
                                     {!! html()->checkbox('is_premium', null, 1)->id('is_premium-1')->class('form-check-input') !!}
                                 </div>
                             </div>
+                            @php
+                                $videoTypeOptions = [
+                                    'url' => __('message.url'),
+                                    'video_gallery' => __('message.from_video_gallery'),
+                                ];
+                                // Keep legacy upload option visible when editing an old exercise
+                                if (isset($id) && ($data->video_type ?? null) === 'upload_video') {
+                                    $videoTypeOptions['upload_video'] = __('message.upload_video');
+                                }
+                                $selectedVideoType = old('video_type', isset($id) ? $data->video_type : 'video_gallery');
+                                $selectedGallery = null;
+                                if (isset($id) && $data->video_gallery_id) {
+                                    $selectedGallery = $data->videoGallery;
+                                }
+                            @endphp
                             <div class="form-group col-md-4">
                                 {{ html()->label(__('message.video_type').' <span class="text-danger">*</span>')->class('form-control-label') }}
-                                {{ html()->select('video_type', ['url' => __('message.url'), 'upload_video' => __('message.upload_video')], old('video_type'))->class('form-control select2js video_type')->attribute('required', 'required')}}
+                                {{ html()->select('video_type', $videoTypeOptions, $selectedVideoType)->class('form-control select2js video_type')->attribute('required', 'required')}}
                             </div>
-                            <div class="form-group col-md-4 video_url">
+                            <div class="form-group col-md-4 video_url {{ $selectedVideoType === 'url' ? '' : 'd-none' }}">
                                 {{ html()->label(__('message.video_url'), 'video_url')->class('form-control-label') }}
-                                {{ html()->input('url','video_url', old('video_url'))->placeholder(__('message.video_url'))->class('form-control') }}                            
+                                <input type="url" name="video_url" id="video_url_input" value="{{ old('video_url', (isset($id) && ($data->video_type ?? '') === 'url') ? $data->video_url : '') }}" placeholder="{{ __('message.video_url') }}" class="form-control" {{ $selectedVideoType === 'url' ? '' : 'disabled' }}>
                             </div>
 
-                            <div class="form-group col-md-4 video_upload">
+                            <div class="form-group col-md-8 video_gallery_picker {{ $selectedVideoType === 'video_gallery' ? '' : 'd-none' }}">
+                                {{ html()->label(__('message.select_from_gallery'))->class('form-control-label') }}
+                                <input type="hidden" name="video_gallery_id" id="video_gallery_id" value="{{ old('video_gallery_id', isset($id) ? $data->video_gallery_id : '') }}">
+                                <input type="hidden" name="video_url" id="video_url_hidden_gallery" value="{{ old('video_url', ($selectedVideoType === 'video_gallery' && isset($id)) ? $data->video_url : '') }}" {{ $selectedVideoType === 'video_gallery' ? '' : 'disabled' }}>
+                                <div id="vg_dropzone" class="vg-dropzone {{ $selectedGallery ? 'has-selection' : '' }}">
+                                    <div id="vg_placeholder" class="{{ $selectedGallery ? 'd-none' : '' }}">
+                                        <div class="text-muted mb-2">{{ __('message.drop_video_here') }}</div>
+                                        <button type="button" class="btn btn-sm btn-primary vg-open-drawer">{{ __('message.open_video_gallery') }}</button>
+                                    </div>
+                                    <div id="vg_selected_wrap" class="w-100 {{ $selectedGallery ? '' : 'd-none' }}">
+                                        <div id="vg_selected_preview">
+                                            @if($selectedGallery)
+                                                <div class="vg-selected-preview">
+                                                    @if(getMediaFileExit($selectedGallery, 'gallery_thumbnail'))
+                                                        <img src="{{ $selectedGallery->thumbnail_url }}" alt="">
+                                                    @elseif($selectedGallery->video_url)
+                                                        <video src="{{ $selectedGallery->video_url }}#t=0.1" muted preload="metadata" playsinline></video>
+                                                    @endif
+                                                    <div>
+                                                        <div class="fw-semibold">{{ $selectedGallery->name ?: (__('message.video') . ' #' . $selectedGallery->id) }}</div>
+                                                        <small class="text-muted">{{ __('message.selected_gallery_video') }}</small>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div class="mt-2 d-flex gap-2 justify-content-center">
+                                            <button type="button" class="btn btn-sm btn-outline-primary vg-open-drawer">{{ __('message.open_video_gallery') }}</button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" id="vg_clear_selection">{{ __('message.clear_selection') }}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group col-md-4 video_upload {{ $selectedVideoType === 'upload_video' ? '' : 'd-none' }}">
                                 <label class="form-control-label" for="exercise_video">{{ __('message.video') }}
                                 </label>
                                 <div class="">
@@ -224,7 +600,7 @@
                                 </div>
                             </div>
                             @if( isset($id) && getMediaFileExit($data, 'exercise_video'))
-                            <div class="col-md-2 mb-2 position-relative">
+                            <div class="col-md-2 mb-2 position-relative video_upload {{ $selectedVideoType === 'upload_video' ? '' : 'd-none' }}">
                                 <?php
                                         $file_extention = config('constant.IMAGE_EXTENTIONS');
                                         $image = getSingleMedia($data, 'exercise_video');
@@ -511,13 +887,17 @@
             {{ html()->form()->close() }}
         @endif
     </div>
-{{-- @push('scripts')
-    <script>
-         (function($) {
-            $(document).ready(function() {
-                $('.select2js').select2();
-            });
-        })(jQuery);
-    </script>
-@endpush --}}
+
+    <div class="vg-drawer-overlay" id="vg_drawer_overlay"></div>
+    <aside class="vg-drawer" id="vg_drawer" aria-hidden="true">
+        <div class="vg-drawer-header">
+            <h5 class="mb-0">{{ __('message.video_gallery') }}</h5>
+            <button type="button" class="btn btn-sm btn-icon btn-light" id="vg_close_drawer" aria-label="Close">
+                <svg width="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+        <div class="vg-drawer-body" id="vg_drawer_list"></div>
+    </aside>
 </x-app-layout>
