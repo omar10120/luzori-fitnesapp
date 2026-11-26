@@ -47,4 +47,8 @@ class ProgramDay extends Model
     {
         return $this->hasMany(DailyMail::class);
     }
+    public function exercises()
+    {
+        return $this->hasMany(ProgramDayExercise::class)->orderBy('sequence');
+    }
 }

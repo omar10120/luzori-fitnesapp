@@ -33,6 +33,20 @@ class ProgramDayResource extends JsonResource
                 ];
             }),
 
+            // NEW: Return inline exercises
+            'inline_exercises' => $this->whenLoaded('exercises', function() {
+                return $this->exercises->map(function($ex) {
+                    return [
+                        'id' => $ex->id,
+                        'exercise_id' => $ex->exercise_id,
+                        'title' => optional($ex->exercise)->title,
+                        'exercise_image' => getSingleMedia($ex->exercise, 'exercise_image', null),
+                        'sets' => $ex->sets,
+                        'sequence' => $ex->sequence,
+                    ];
+                });
+            }),
+
             'diet' => $this->whenLoaded('diet', function() {
                 return [
                     'id' => $this->diet->id, 
