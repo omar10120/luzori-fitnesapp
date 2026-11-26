@@ -19,10 +19,25 @@ class ProgramResource extends JsonResource
             'start_date' => $this->start_date,
             'status' => $this->status,
             
-            // This is the only 'days' key you need
+            // Days array
             'days' => ProgramDayResource::collection($this->whenLoaded('days')),
 
-            // ADDED: Summary counts for the UI (Screenshot 8)
+            
+            // ADDED: Daily Mails array
+            // 'daily_mails' => $this->whenLoaded('dailyMails', function() {
+            //     return $this->dailyMails->map(function($mail) {
+            //         return [
+            //             'id' => $mail->id,
+            //             'title' => $mail->title,
+            //             'time' => $mail->time,
+            //             'status' => (bool) $mail->status,
+            //             // Load the attached diets using the existing DietResource
+            //             'diets' => \App\Http\Resources\DietResource::collection($mail->diets),
+            //         ];
+            //     });
+            // }),
+
+            // Summary counts for the UI
             'summary' => $this->whenLoaded('days', function() {
                 return [
                     'total_days' => $this->days->count(),

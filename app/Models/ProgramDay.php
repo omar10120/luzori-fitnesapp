@@ -43,4 +43,12 @@ class ProgramDay extends Model
     {
         return $this->belongsTo(Diet::class);
     }
+    public function dailyMails()
+    {
+        return $this->hasMany(DailyMail::class);
+    }
+    public function exercises()
+    {
+        return $this->hasMany(ProgramDayExercise::class)->orderBy('sequence');
+    }
 }

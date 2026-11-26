@@ -33,6 +33,20 @@ class ProgramDayResource extends JsonResource
                 ];
             }),
 
+            // NEW: Return inline exercises
+            'inline_exercises' => $this->whenLoaded('exercises', function() {
+                return $this->exercises->map(function($ex) {
+                    return [
+                        'id' => $ex->id,
+                        'exercise_id' => $ex->exercise_id,
+                        'title' => optional($ex->exercise)->title,
+                        'exercise_image' => getSingleMedia($ex->exercise, 'exercise_image', null),
+                        'sets' => $ex->sets,
+                        'sequence' => $ex->sequence,
+                    ];
+                });
+            }),
+
             'diet' => $this->whenLoaded('diet', function() {
                 return [
                     'id' => $this->diet->id, 
@@ -43,6 +57,18 @@ class ProgramDayResource extends JsonResource
                     'fat' => $this->diet->fat,
                 ];
             }),
+             'daily_mails' => $this->whenLoaded('dailyMails', function() {
+                return $this->dailyMails->map(function($mail) {
+                    return [
+                        'id' => $mail->id,
+                        'title' => $mail->title,
+                        'time' => $mail->time,
+                        'status' => (bool) $mail->status,
+                        'diets' => \App\Http\Resources\DietResource::collection($mail->diets),
+                    ];
+                });
+            }),
+            
             
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
