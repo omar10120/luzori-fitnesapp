@@ -317,7 +317,7 @@ class ProgramController extends Controller
             $programDay = $query->first();
 
             if ($programDay) {
-                // Added inline exercises to the load array
+                
                 $programDay->load([
                     'workout.workoutDay.workoutDayExercise.exercise', 
                     'exercises.exercise', 
