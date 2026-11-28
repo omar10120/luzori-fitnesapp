@@ -59,7 +59,7 @@ class AIFitnessController extends Controller
                 'message'           => 'Workout started successfully',
                 'session_id'        => $data['session_id'],
                 'python_session_id' => $data['session_id'],
-                'websocket_url'     => env('PYTHON_WS_URL', 'ws://127.0.0.1:8001')
+                'websocket_url'     => env('PYTHON_WS_URL', 'ws://dashboard.train7.com')
                                        . "/ws/workout/{$data['session_id']}?token={$pythonToken}",
             ]);
     
