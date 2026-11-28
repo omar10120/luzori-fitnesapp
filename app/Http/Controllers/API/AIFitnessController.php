@@ -22,7 +22,7 @@ class AIFitnessController extends Controller
         try {
             $user = Auth::user();
     
-            $pythonBaseUrl = config('services.python_ai.url',   env('PYTHON_AI_URL',   'http://127.0.0.1:8001'));
+            $pythonBaseUrl = config('services.python_ai.url',   env('PYTHON_AI_URL',   'https://fitnesapp-ai.train7.com'));
             $pythonToken   = config('services.python_ai.token', env('PYTHON_AI_TOKEN', '1234567890'));
     
             \Log::info('AI start: calling python', [
@@ -99,7 +99,7 @@ class AIFitnessController extends Controller
         ]);
 
         // UPDATED: Fallback port changed to 8001
-        $pythonBaseUrl = env('PYTHON_AI_URL', 'http://127.0.0.1:8001');
+        $pythonBaseUrl = env('PYTHON_AI_URL', 'https://fitnesapp-ai.train7.com');
         $pythonToken = env('PYTHON_AI_TOKEN', '1234567890');
 
         // Tell Python to stop and give us the final summary
