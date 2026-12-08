@@ -28,6 +28,58 @@ class Diet extends Model implements HasMedia
         return $this->belongsTo(CategoryDiet::class, 'categorydiet_id', 'id');
     }
 
+    public function customer()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    public function meals()
+    {
+        return $this->hasMany(DietMeal::class)->orderBy('sort_order');
+    }
+
+    public function getEndsAtAttribute()
+    {
+        $days = (int) $this->total_time;
+        if ($days <= 0 || !$this->created_at) {
+            return null;
+        }
+
+        return $this->created_at->copy()->addDays($days);
+    }
+
+    public function recalculateTotalsFromMeals(): void
+    {
+        $totals = [
+            'calories' => 0,
+            'carbs' => 0,
+            'protein' => 0,
+            'fat' => 0,
+            'servings' => 0,
+        ];
+
+        $this->loadMissing('meals.foods.food');
+
+        foreach ($this->meals as $meal) {
+            foreach ($meal->foods as $item) {
+                $macros = $item->scaled_macros;
+                $totals['calories'] += $macros['calories'];
+                $totals['carbs'] += $macros['carbs'];
+                $totals['protein'] += $macros['protein'];
+                $totals['fat'] += $macros['fat'];
+                $totals['servings'] += $macros['servings'];
+            }
+        }
+
+        $this->forceFill([
+            'calories' => round($totals['calories'], 2),
+            'carbs' => round($totals['carbs'], 2),
+            'protein' => round($totals['protein'], 2),
+            'fat' => round($totals['fat'], 2),
+            'servings' => round($totals['servings'], 2),
+        ])->save();
+    }
+
     public function userFavouriteDiet()
     {
         return $this->hasMany(UserFavouriteDiet::class, 'diet_id', 'id');
@@ -82,6 +134,7 @@ class Diet extends Model implements HasMedia
         static::deleted(function ($row) {
             $row->userFavouriteDiet()->delete();
             $row->userAssignDiet()->delete();
+            // meals + meal foods cascade via FK
         });
     }
 

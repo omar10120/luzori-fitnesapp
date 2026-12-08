@@ -484,13 +484,14 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between">
                     <div class="header-title">
-                        <h4 class="card-title">{{__('message.assigndiet')}}</h4>
+                        <h4 class="card-title">{{ __('message.customer_diets') }}</h4>
                     </div>
                     <div class="text-center ms-3 ms-lg-0 ms-md-0">
-                        <a href="javascript:void(0);" class="float-end btn btn-sm btn-primary" data-modal-form="form" data-size="small"
-                            data--href="{{ route('add.assigndiet', $data['id']) }}"
-                            data-app-title="{{ __('message.add_form_title',['form' => __('message.assigndiet')]) }}"
-                            data-placement="top">{{ __('message.add_form_title', ['form' => __('message.diet')] ) }}</a>
+                        @can('diet-add')
+                            <a href="{{ route('diet.create', ['user_id' => $data->id]) }}" class="float-end btn btn-sm btn-primary">
+                                {{ __('message.add_form_title', ['form' => __('message.diet')]) }}
+                            </a>
+                        @endcan
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -498,9 +499,11 @@
                         <table id="basic-table" class="table table-striped mb-0" role="grid">
                             <thead>
                                 <tr>
-                                    <th>{{ __('message.image') }}</th>
                                     <th>{{ __('message.title') }}</th>
-                                    <th></th>
+                                    <th>{{ __('message.diet_days') }}</th>
+                                    <th>{{ __('message.ends_at') }}</th>
+                                    <th>{{ __('message.calories') }}</th>
+                                    <th>{{ __('message.action') }}</th>
                                 </tr>
                             </thead>
                             <tbody id="diet-data">

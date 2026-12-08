@@ -185,6 +185,11 @@
                 ->data('permission', 'categorydiet-list')
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => activeRoute(route('categorydiet.index')) || request()->routeIs('categorydiet.create') || request()->routeIs('categorydiet.edit') ? 'nav-link active' : 'nav-link']);
+
+            $menu->diet->add('<span class="item-name">'.__('message.food_gallery').'</span>', ['route' => 'foodgallery.index'])
+                ->data('permission', 'foodgallery-list')
+                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
+                ->link->attr(['class' => request()->routeIs('foodgallery.*') ? 'nav-link active' : 'nav-link']);
         /*
         $menu->add('<span class="item-name">'.__('message.advice').'</span>', ['class' => ''])
             ->prepend('<i class="icon">

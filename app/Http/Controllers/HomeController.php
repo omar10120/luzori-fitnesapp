@@ -498,11 +498,19 @@ class HomeController extends Controller
                 $items = $items->get();
             break;
             case 'user':
-                    $items = User::select('id','id as text')->where('status','active');
-                    if($value != ''){
-                        $items->where('id', 'LIKE', '%'.$value.'%');
+                    $items = User::select('id', 'display_name as text')
+                        ->where('status', 'active')
+                        ->where('user_type', 'user');
+                    if ($value != '') {
+                        $items->where(function ($q) use ($value) {
+                            $q->where('display_name', 'LIKE', '%'.$value.'%')
+                                ->orWhere('email', 'LIKE', '%'.$value.'%')
+                                ->orWhere('first_name', 'LIKE', '%'.$value.'%')
+                                ->orWhere('last_name', 'LIKE', '%'.$value.'%')
+                                ->orWhere('id', $value);
+                        });
                     }
-                    $items = $items->get();
+                    $items = $items->orderBy('display_name')->limit(50)->get();
                     break;
         case 'productcategory':
                 $items = ProductCategory::select('id','title as text');

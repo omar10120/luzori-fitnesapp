@@ -29,6 +29,7 @@ use App\Http\Controllers\ClassScheduleController;
 use App\Http\Controllers\WorkoutController;
 use App\Http\Controllers\ExerciseController;
 use App\Http\Controllers\VideoGalleryController;
+use App\Http\Controllers\FoodController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PackageController;
 
@@ -121,7 +122,7 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
     Route::get('download-user-report/{fileType?}', [UserController::class, 'downloadUserReport'])->where('fileType', 'xlsx|xls|csv|ods|html')->name('download.user.report');
     Route::get('download-user-report-pdf', [UserController::class, 'downloadUserReportPdf'])->name('download.user.report.pdf');
     Route::get('search-client', [UserController::class, 'searchClient'])->name('user.search');
-    Route::get('users/{id}/{tab?}/', [UserController::class, 'show'])->name('admin.users.show');
+    Route::get('users/{id}/{tab?}/', [UserController::class, 'show'])->name('users.show');
 
     Route::resource('equipment', EquipmentController::class);
 
@@ -151,6 +152,11 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
     Route::resource('workouttype', WorkoutTypeController::class);
 
     Route::resource('diet', DietController::class);
+    Route::get('diet/{id}/duplicate', [DietController::class, 'duplicate'])->name('diet.duplicate');
+    Route::get('diet/{id}/pdf', [DietController::class, 'pdf'])->name('diet.pdf');
+
+    Route::resource('foodgallery', FoodController::class)->except(['show', 'create', 'edit']);
+    Route::get('foodgallery-list-json', [FoodController::class, 'listJson'])->name('foodgallery.list.json');
     Route::resource('advice', AdviceController::class);
     Route::resource('adviceoption', AdviceOptionController::class);
     Route::resource('program', ProgramController::class);

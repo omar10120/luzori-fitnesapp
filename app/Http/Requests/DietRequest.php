@@ -8,67 +8,47 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class DietRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
     public function authorize()
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
     public function rules()
     {
-        $method = strtolower($this->method());
-
-        $rules = [];
-        switch ($method) {
-            case 'post':
-                $rules = [
-                    'title' => 'required',
-                    'diet_image' => 'nullable|image|mimes:jpg,jpeg,png',
-                ];
-                break;
-            case 'patch':
-                $rules = [
-                    'title' => 'required',
-                    'diet_image' => 'nullable|image|mimes:jpg,jpeg,png',
-                ];
-                break;
-        }
-
-        return $rules;
+        return [
+            'title' => 'required|string|max:255',
+            'user_id' => 'nullable|exists:users,id',
+            'categorydiet_id' => 'nullable|exists:category_diets,id',
+            'total_time' => 'required|numeric|min:1',
+            'status' => 'required|in:active,inactive',
+            'is_featured' => 'nullable|in:yes,no',
+            'visibility' => 'nullable|in:public,private',
+            'is_premium' => 'nullable',
+            'calories' => 'nullable|numeric|min:0',
+            'carbs' => 'nullable|numeric|min:0',
+            'protein' => 'nullable|numeric|min:0',
+            'fat' => 'nullable|numeric|min:0',
+            'servings' => 'nullable|numeric|min:0',
+            'meals' => 'required|array|min:1',
+            'meals.*.name' => 'required|string|max:255',
+            'meals.*.foods' => 'nullable|array',
+            'meals.*.foods.*.food_id' => 'nullable|exists:foods,id',
+            'meals.*.foods.*.grams' => 'nullable|numeric|min:0',
+        ];
     }
 
-    public function messages()
-    {
-        return [ ];
-    }
-    /**
-     * @param Validator $validator
-     */
     protected function failedValidation(Validator $validator)
     {
         $data = [
             'status' => true,
             'message' => $validator->errors()->first(),
-            'all_message' =>  $validator->errors()
+            'all_message' => $validator->errors(),
         ];
 
-        if ( request()->is('api*')){
-           throw new HttpResponseException( response()->json($data,422) );
+        if (request()->is('api*') || $this->ajax()) {
+            throw new HttpResponseException(response()->json($data, 422));
         }
 
-        if ($this->ajax()) {
-            throw new HttpResponseException(response()->json($data,422));
-        } else {
-            throw new HttpResponseException(redirect()->back()->withInput()->with('errors', $validator->errors()));
-        }
+        throw new HttpResponseException(redirect()->back()->withInput()->with('errors', $validator->errors()));
     }
 }

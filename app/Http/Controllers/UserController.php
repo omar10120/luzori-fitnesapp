@@ -308,7 +308,7 @@ class UserController extends Controller
     public function getAssignDietList(Request $request)
     {
         $user_id = request('user_id');
-        $data = Diet::myDiet($user_id)->orderBy('id', 'desc')->get();
+        $data = Diet::where('user_id', $user_id)->orderBy('id', 'desc')->get();
         $view = view('users.assign-diet-list', compact('user_id', 'data'))->render();
         return response()->json(['data' => $view, 'status' => true]);
     }

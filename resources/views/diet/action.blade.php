@@ -3,8 +3,30 @@
 ?>
 
 <div class="d-flex align-items-center">
+    @if($auth_user->can('diet-list'))
+        <a class="btn btn-sm btn-icon btn-info me-2" href="{{ route('diet.pdf', $id) }}" data-bs-toggle="tooltip" title="{{ __('message.export_pdf') }}">
+            <span class="btn-inner">
+                <svg class="icon-20" width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+        </a>
+    @endif
+
+    @if($auth_user->can('diet-add'))
+        <a class="btn btn-sm btn-icon btn-warning me-2" href="{{ route('diet.duplicate', $id) }}" data-bs-toggle="tooltip" title="{{ __('message.duplicate') }}">
+            <span class="btn-inner">
+                <svg class="icon-20" width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+            </span>
+        </a>
+    @endif
+
     @if($auth_user->can('diet-edit'))
-    <a class="btn btn-sm btn-icon btn-success me-2" href="{{ route('diet.edit', $id) }}" data-bs-toggle="tooltip" title="{{ __('message.update_form_title',['form' => __('message.diet') ]) }}">
+        <a class="btn btn-sm btn-icon btn-success me-2" href="{{ route('diet.edit', $id) }}" data-bs-toggle="tooltip" title="{{ __('message.update_form_title',['form' => __('message.diet') ]) }}">
             <span class="btn-inner">
                 <svg class="icon-20" width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M11.4925 2.78906H7.75349C4.67849 2.78906 2.75049 4.96606 2.75049 8.04806V16.3621C2.75049 19.4441 4.66949 21.6211 7.75349 21.6211H16.5775C19.6625 21.6211 21.5815 19.4441 21.5815 16.3621V12.3341" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -14,10 +36,11 @@
             </span>
         </a>
     @endif
+
     @if($auth_user->can('diet-delete'))
-        {{ html()->form('POST', route('diet.destroy', $id))->attribute('data--submit', 'diet-delete'.$id)->open() }} 
+        {{ html()->form('POST', route('diet.destroy', $id))->attribute('data--submit', 'diet-delete'.$id)->open() }}
         {{ html()->hidden('_method', 'DELETE') }}
-            <a class="btn btn-sm btn-icon btn-danger" href="javascript:void(0)" data-bs-toggle="tooltip" data--submit="diet-delete{{$id}}" 
+            <a class="btn btn-sm btn-icon btn-danger" href="javascript:void(0)" data-bs-toggle="tooltip" data--submit="diet-delete{{$id}}"
                 data--confirmation='true' data-title="{{ __('message.delete_form_title',[ 'form'=> __('message.diet') ]) }}"
                 title="{{ __('message.delete_form_title',[ 'form'=>  __('message.diet') ]) }}"
                 data-message='{{ __("message.delete_msg") }}'>
