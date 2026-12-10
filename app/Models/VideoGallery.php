@@ -11,7 +11,16 @@ class VideoGallery extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'source_exercise_id'];
+
+    protected $casts = [
+        'source_exercise_id' => 'integer',
+    ];
+
+    public function sourceExercise()
+    {
+        return $this->belongsTo(Exercise::class, 'source_exercise_id', 'id');
+    }
 
     public function getVideoUrlAttribute()
     {

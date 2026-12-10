@@ -12,7 +12,7 @@ class WorkoutDay extends Model implements HasMedia
 {
     use HasFactory,InteractsWithMedia;
     
-    protected $fillable = [ 'workout_id', 'sequence', 'is_rest'];
+    protected $fillable = [ 'workout_id', 'name', 'weekday', 'sequence', 'is_rest'];
 
     protected $casts = [
         'is_rest'       => 'integer',

@@ -148,7 +148,7 @@
                                 @php
                                     $thumb = $video->thumbnail_url;
                                     $videoUrl = $video->video_url;
-                                    $displayName = $video->name ?: (__('message.video') . ' #' . $video->id);
+                                    $displayName = $video->name ?: (__('message.exercise') . ' #' . $video->id);
                                 @endphp
                                 <div class="vg-card" data-id="{{ $video->id }}">
                                     <div class="vg-thumb">
@@ -175,8 +175,8 @@
                                                 data-bs-toggle="tooltip"
                                                 data--submit="videogallery-delete{{ $video->id }}"
                                                 data--confirmation="true"
-                                                data-title="{{ __('message.delete_form_title', ['form' => __('message.video')]) }}"
-                                                title="{{ __('message.delete_form_title', ['form' => __('message.video')]) }}"
+                                                data-title="{{ __('message.delete_form_title', ['form' => __('message.exercise')]) }}"
+                                                title="{{ __('message.delete_form_title', ['form' => __('message.exercise')]) }}"
                                                 data-message="{{ __('message.delete_msg') }}">
                                                 <span class="btn-inner">
                                                     <svg class="icon-20" width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor">
@@ -197,7 +197,7 @@
                             <p class="mb-3">{{ __('message.no_videos_yet') }}</p>
                             @if($auth_user->can('videogallery-add'))
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#videoGalleryUploadModal">
-                                    {{ __('message.add_form_title', ['form' => __('message.video')]) }}
+                                    {{ __('message.add_form_title', ['form' => __('message.exercise')]) }}
                                 </button>
                             @endif
                         </div>
@@ -214,12 +214,12 @@
                 <form action="{{ route('videogallery.store') }}" method="POST" enctype="multipart/form-data" id="videoGalleryUploadForm">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">{{ __('message.add_form_title', ['form' => __('message.video')]) }}</h5>
+                        <h5 class="modal-title">{{ __('message.add_form_title', ['form' => __('message.exercise')]) }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <div class="form-group mb-3">
-                            <label class="form-control-label">{{ __('message.video_name') }} <small class="text-muted">({{ __('message.optional') }})</small></label>
+                            <label class="form-control-label">{{ __('message.video_name') }}</label>
                             <input type="text" name="name" class="form-control" placeholder="{{ __('message.video_name') }}">
                         </div>
                         <div class="form-group mb-0">

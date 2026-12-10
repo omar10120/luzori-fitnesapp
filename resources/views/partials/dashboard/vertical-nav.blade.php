@@ -94,6 +94,8 @@
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => activeRoute(route('equipment.create')) || request()->routeIs('equipment.edit') ? 'nav-link active' : 'nav-link']);
 
+        // Temporarily hidden: Exercise module UI (list moved into Exercise List / video gallery)
+        if (false) {
         $menu->add('<span class="item-name">'.__('message.exercise').'</span>', ['class' => ''])
             ->prepend('<i class="icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -114,6 +116,7 @@
                 ->data('permission', [ 'exercise-add', 'exercise-edit'])
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => activeRoute(route('exercise.create')) || request()->routeIs('exercise.edit') ? 'nav-link active' : 'nav-link']);
+        }
 
         $menu->add('<span class="item-name">'.__('message.video_gallery').'</span>', ['route' => 'videogallery.index'])
             ->prepend('<i class="icon">

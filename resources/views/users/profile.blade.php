@@ -517,13 +517,14 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between">
                     <div class="header-title">
-                        <h4 class="card-title">{{__('message.assignworkout')}}</h4>
+                        <h4 class="card-title">{{ __('message.customer_workouts') }}</h4>
                     </div>
                     <div class="text-center ms-3 ms-lg-0 ms-md-0">
-                        <a href="javascript:void(0);" class="float-end btn btn-sm btn-primary" data-modal-form="form" data-size="small"
-                            data--href="{{ route('add.assignworkout', $data['id']) }}"
-                            data-app-title="{{ __('message.add_form_title',['form' => __('message.assignworkout')]) }}"
-                            data-placement="top">{{ __('message.add_form_title', ['form' => __('message.workout')] ) }}</a>
+                        @can('workout-add')
+                            <a href="{{ route('workout.create', ['user_id' => $data->id]) }}" class="float-end btn btn-sm btn-primary">
+                                {{ __('message.add_form_title', ['form' => __('message.workout')]) }}
+                            </a>
+                        @endcan
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -531,9 +532,10 @@
                         <table id="basic-table" class="table table-striped mb-0" role="grid">
                             <thead>
                                 <tr>
-                                    <th>{{ __('message.image') }}</th>
                                     <th>{{ __('message.title') }}</th>
-                                    <th></th>
+                                    <th>{{ __('message.workout_days') }}</th>
+                                    <th>{{ __('message.status') }}</th>
+                                    <th>{{ __('message.action') }}</th>
                                 </tr>
                             </thead>
                             <tbody id="workout-data">

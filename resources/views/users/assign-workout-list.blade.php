@@ -1,31 +1,48 @@
-@if( count($data) > 0 )
-    @foreach ($data as $assignworkout)
+@if(count($data) > 0)
+    @foreach ($data as $workout)
         <tr>
-            <td><img src="{{ getSingleMedia($assignworkout, 'workout_image') }}" alt="workout-image"class="bg-soft-primary rounded img-fluid avatar-40 me-3"></td>
-            <td>{{ $assignworkout->title }}</td>
+            <td>{{ $workout->title }}</td>
+            <td>{{ $workout->workoutDay->count() }}</td>
+            <td>{{ $workout->status }}</td>
             <td>
-                <a class="btn btn-sm btn-icon btn-danger" 
-                    data-bs-toggle="tooltip" href="{{ route('delete.assignworkout', [ 'workout_id' => $assignworkout->id, 'user_id' => $user_id ]) }}"
-                    data--confirmation='true'
-                    data--ajax='true'
-                    data-title="{{ __('message.delete_form_title',[ 'form'=> __('message.assignworkout') ]) }}"
-                    title="{{ __('message.delete_form_title',[ 'form'=>  __('message.assignworkout') ]) }}"
-                    data-message='{{ __("message.delete_msg") }}'>
-                    <span class="btn-inner">
-                        <svg width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor">
-                            <path d="M19.3248 9.46826C19.3248 9.46826 18.7818 16.2033 18.4668 19.0403C18.3168 20.3953 17.4798 21.1893 16.1088 21.2143C13.4998 21.2613 10.8878 21.2643 8.27979 21.2093C6.96079 21.1823 6.13779 20.3783 5.99079 19.0473C5.67379 16.1853 5.13379 9.46826 5.13379 9.46826" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                            <path d="M20.708 6.23975H3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                            <path d="M17.4406 6.23973C16.6556 6.23973 15.9796 5.68473 15.8256 4.91573L15.5826 3.69973C15.4326 3.13873 14.9246 2.75073 14.3456 2.75073H10.1126C9.53358 2.75073 9.02558 3.13873 8.87558 3.69973L8.63258 4.91573C8.47858 5.68473 7.80258 6.23973 7.01758 6.23973" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                        </svg>
-                    </span>
-                </a>
+                <div class="d-flex align-items-center">
+                    @can('workout-list')
+                        <a class="btn btn-sm btn-icon btn-info me-1" href="{{ route('workout.pdf', $workout->id) }}" title="{{ __('message.export_pdf') }}">
+                            <svg width="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.5"/>
+                                <path d="M14 2v6h6" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </a>
+                    @endcan
+                    @can('workout-edit')
+                        <a class="btn btn-sm btn-icon btn-success me-1" href="{{ route('workout.edit', $workout->id) }}" title="{{ __('message.update_form_title', ['form' => __('message.workout')]) }}">
+                            <svg width="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M11.5 2.8H7.8C4.7 2.8 2.8 4.9 2.8 8v8.3c0 3.1 1.9 5.2 5 5.2h8.8c3.1 0 5-2.1 5-5.2v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M8.8 10.9L16.3 3.4c.9-.9 2.4-.9 3.4 0l1.2 1.2c.9.9.9 2.4 0 3.4L13.4 15.5c-.4.4-1 .6-1.5.6H8.1l.1-3.8c0-.6.2-1.1.6-1.5z" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                        </a>
+                    @endcan
+                    @can('workout-delete')
+                        {{ html()->form('POST', route('workout.destroy', $workout->id))->attribute('data--submit', 'user-workout-delete'.$workout->id)->open() }}
+                        {{ html()->hidden('_method', 'DELETE') }}
+                        <a class="btn btn-sm btn-icon btn-danger" href="javascript:void(0)"
+                            data--submit="user-workout-delete{{ $workout->id }}"
+                            data--confirmation="true"
+                            data-title="{{ __('message.delete_form_title', ['form' => __('message.workout')]) }}"
+                            data-message="{{ __('message.delete_msg') }}">
+                            <svg width="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor">
+                                <path d="M19.3 9.5s-.5 6.7-.8 9.6c-.2 1.3-1 2.1-2.4 2.2-2.6.1-5.2.1-7.8 0-1.3 0-2.1-.8-2.3-2.2-.3-2.9-.9-9.6-.9-9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M20.7 6.2H3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>
+                        </a>
+                        {{ html()->form()->close() }}
+                    @endcan
+                </div>
             </td>
         </tr>
     @endforeach
 @else
     <tr>
-        <td colspan="3">
-            {{ __('message.not_found_entry', [ 'name' => __('message.workout') ]) }}
-        </td>
+        <td colspan="4">{{ __('message.not_found_entry', ['name' => __('message.workout')]) }}</td>
     </tr>
 @endif

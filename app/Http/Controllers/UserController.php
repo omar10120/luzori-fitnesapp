@@ -327,7 +327,7 @@ class UserController extends Controller
     public function getAssignWorkoutList(Request $request)
     {
         $user_id = request('user_id');
-        $data = Workout::myWorkout($user_id)->orderBy('id', 'desc')->get();
+        $data = Workout::with('workoutDay')->where('user_id', $user_id)->orderBy('id', 'desc')->get();
         $view = view('users.assign-workout-list', compact('user_id', 'data'))->render();
         return response()->json(['data' => $view, 'status' => true]);
     }

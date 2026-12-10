@@ -22,7 +22,7 @@ class VideoGalleryController extends Controller
 
         $headerAction = $auth_user->can('videogallery-add')
             ? '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#videoGalleryUploadModal">'
-                . __('message.add_form_title', ['form' => __('message.video')]) . '</button>'
+                . __('message.add_form_title', ['form' => __('message.exercise')]) . '</button>'
             : '';
 
         return view('videogallery.index', compact('pageTitle', 'auth_user', 'videos', 'headerAction'));
@@ -49,7 +49,7 @@ class VideoGalleryController extends Controller
         if ($request->ajax()) {
             return response()->json([
                 'status' => true,
-                'message' => __('message.save_form', ['form' => __('message.video')]),
+                'message' => __('message.save_form', ['form' => __('message.exercise')]),
                 'data' => [
                     'id' => $video->id,
                     'name' => $video->name,
@@ -61,7 +61,7 @@ class VideoGalleryController extends Controller
 
         return redirect()
             ->route('videogallery.index')
-            ->withSuccess(__('message.save_form', ['form' => __('message.video')]));
+            ->withSuccess(__('message.save_form', ['form' => __('message.exercise')]));
     }
 
     public function update(VideoGalleryRequest $request, $id)
@@ -85,7 +85,7 @@ class VideoGalleryController extends Controller
 
         return redirect()
             ->route('videogallery.index')
-            ->withSuccess(__('message.update_form', ['form' => __('message.video')]));
+            ->withSuccess(__('message.update_form', ['form' => __('message.exercise')]));
     }
 
     public function destroy($id)
@@ -97,14 +97,14 @@ class VideoGalleryController extends Controller
 
         $video = VideoGallery::findOrFail($id);
         $status = 'errors';
-        $message = __('message.not_found_entry', ['name' => __('message.video')]);
+        $message = __('message.not_found_entry', ['name' => __('message.exercise')]);
 
         if ($video) {
             $video->clearMediaCollection('gallery_video');
             $video->clearMediaCollection('gallery_thumbnail');
             $video->delete();
             $status = 'success';
-            $message = __('message.delete_form', ['form' => __('message.video')]);
+            $message = __('message.delete_form', ['form' => __('message.exercise')]);
         }
 
         if (request()->ajax()) {
@@ -119,7 +119,7 @@ class VideoGalleryController extends Controller
         $videos = VideoGallery::latest()->get()->map(function ($video) {
             return [
                 'id' => $video->id,
-                'name' => $video->name ?: __('message.video') . ' #' . $video->id,
+                'name' => $video->name ?: __('message.exercise') . ' #' . $video->id,
                 'video_url' => $video->video_url,
                 'thumbnail_url' => $video->thumbnail_url,
             ];

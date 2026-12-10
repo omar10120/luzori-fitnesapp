@@ -9,18 +9,42 @@ class WorkoutDayExercise extends Model
 {
     use HasFactory;
 
-    protected $fillable = [ 'workout_id', 'workout_day_id','exercise_id', 'sets', 'sequence', 'duration'];
+    protected $fillable = [ 'workout_id', 'workout_day_id','exercise_id', 'video_gallery_id', 'sets', 'sequence', 'duration'];
 
     protected $casts = [
         'workout_id'        => 'integer',
         'workout_day_id'    => 'integer',
         'exercise_id'       => 'integer',
+        'video_gallery_id'  => 'integer',
         'sequence'          => 'integer',
     ];
+
+    public function getSetsAttribute($value)
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return is_array($value) ? $value : json_decode($value, true);
+    }
+
+    public function setSetsAttribute($value)
+    {
+        if (is_array($value)) {
+            $this->attributes['sets'] = json_encode($value);
+        } else {
+            $this->attributes['sets'] = $value;
+        }
+    }
 
     public function exercise()
     {
         return $this->belongsTo(Exercise::class, 'exercise_id', 'id');
+    }
+
+    public function videoGallery()
+    {
+        return $this->belongsTo(VideoGallery::class, 'video_gallery_id', 'id');
     }
 
     public function scopeFindWorkoutDayExercise($query, $workout_id = null, $workout_day_id = null, $exercise_id = null) {

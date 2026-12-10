@@ -498,19 +498,28 @@ class HomeController extends Controller
                 $items = $items->get();
             break;
             case 'user':
-                    $items = User::select('id', 'display_name as text')
+                    $query = User::query()
                         ->where('status', 'active')
                         ->where('user_type', 'user');
                     if ($value != '') {
-                        $items->where(function ($q) use ($value) {
+                        $query->where(function ($q) use ($value) {
                             $q->where('display_name', 'LIKE', '%'.$value.'%')
                                 ->orWhere('email', 'LIKE', '%'.$value.'%')
+                                ->orWhere('username', 'LIKE', '%'.$value.'%')
                                 ->orWhere('first_name', 'LIKE', '%'.$value.'%')
                                 ->orWhere('last_name', 'LIKE', '%'.$value.'%')
-                                ->orWhere('id', $value);
+                                ->orWhere('id', $value)
+                                ->orWhere('id', 'LIKE', '%'.$value.'%');
                         });
                     }
-                    $items = $items->orderBy('display_name')->limit(50)->get();
+                    $items = $query->orderBy('id', 'desc')->limit(50)->get()->map(function ($user) {
+                        $name = trim($user->display_name ?: ($user->first_name.' '.$user->last_name) ?: $user->username);
+
+                        return [
+                            'id' => $user->id,
+                            'text' => '#'.$user->id.' - '.$name,
+                        ];
+                    })->values();
                     break;
         case 'productcategory':
                 $items = ProductCategory::select('id','title as text');

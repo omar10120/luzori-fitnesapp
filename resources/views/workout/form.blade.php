@@ -1,321 +1,480 @@
+@php
+    $id = $id ?? null;
+    $daysData = $daysData ?? [['name' => __('message.day').' 1', 'weekday' => '', 'is_rest' => 0, 'exercises' => []]];
+    $isGlobal = isset($data) && ($data->visibility ?? '') === 'public' && empty($data->user_id);
+    $selectedUser = null;
+    $uid = old('user_id');
+    if ($uid === null) {
+        if ($isGlobal) {
+            $uid = 'global';
+        } elseif (!empty($prefillUserId ?? null)) {
+            $uid = $prefillUserId;
+        } elseif (isset($data) && $data->user_id) {
+            $uid = $data->user_id;
+        }
+    }
+    if ($uid && $uid !== 'global') {
+        $selectedUser = \App\Models\User::find($uid);
+    }
+    $clientOptions = ['global' => __('message.global')];
+    if ($selectedUser) {
+        $clientOptions[$selectedUser->id] = '#'.$selectedUser->id.' - '.$selectedUser->display_name;
+    }
+    $weekdays = [
+        '' => __('message.select_name', ['select' => __('message.weekday')]),
+        'sunday' => __('message.sunday'),
+        'monday' => __('message.monday'),
+        'tuesday' => __('message.tuesday'),
+        'wednesday' => __('message.wednesday'),
+        'thursday' => __('message.thursday'),
+        'friday' => __('message.friday'),
+        'saturday' => __('message.saturday'),
+    ];
+@endphp
+
+@push('styles')
+<style>
+    .day-card { border: 1px solid #e8e8e8; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; background: #fff; }
+    .day-dropzone { border: 2px dashed #ccc; border-radius: 10px; padding: 1rem; text-align: center; color: #777; margin: .75rem 0; transition: .2s; }
+    .day-dropzone.is-dragover { border-color: var(--bs-primary,#0d6efd); background: rgba(13,110,253,.06); }
+    .ex-item { border: 1px solid #eee; border-radius: 10px; padding: .75rem; margin-bottom: .65rem; background: #fafafa; }
+    .ex-item-head { display: flex; gap: .75rem; align-items: center; margin-bottom: .5rem; }
+    .ex-item-head img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #ddd; }
+    .ex-item-head .meta { flex: 1; min-width: 0; }
+    .ex-sets-table { width: 100%; }
+    .ex-sets-table th, .ex-sets-table td { padding: .25rem; vertical-align: middle; }
+    .ex-drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 1040; opacity: 0; visibility: hidden; transition: .25s; }
+    .ex-drawer-overlay.open { opacity: 1; visibility: visible; }
+    .ex-drawer { position: fixed; top: 0; inset-inline-end: 0; width: min(420px,94vw); height: 100vh; background: #fff; z-index: 1050; box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(110%); transition: transform .3s ease; display: flex; flex-direction: column; }
+    [dir="rtl"] .ex-drawer { transform: translateX(-110%); box-shadow: 8px 0 24px rgba(0,0,0,.12); }
+    .ex-drawer.open { transform: translateX(0) !important; }
+    .ex-drawer-header { padding: 1rem 1.25rem; border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; }
+    .ex-drawer-body { padding: 1rem; overflow-y: auto; flex: 1; }
+    .ex-drawer-item { display: flex; flex-direction: column; gap: .5rem; padding: .75rem; border: 1px solid #eee; border-radius: 12px; margin-bottom: .85rem; cursor: grab; background: #fff; user-select: none; }
+    .ex-drawer-item img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: #eee; pointer-events: none; }
+    .ex-drawer-item .name { font-weight: 700; margin: 0; }
+    body.ex-dragging .ex-drawer-overlay { pointer-events: none; background: rgba(0,0,0,.15); }
+    body.ex-dragging .day-dropzone { border-color: var(--bs-primary,#0d6efd); outline: 2px solid rgba(13,110,253,.3); position: relative; z-index: 1060; }
+</style>
+@endpush
+
 @push('scripts')
     <script>
-        (function($) {
-            $(document).ready(function()
-            {
-                var resetSequenceNumbers = function() {
-                    $("#table_list tbody tr").each(function(i) {
-                        $(this).find('td:first').text(i + 1);
-                    });
-                };
-                resetSequenceNumbers();
-                $(".select2tagsjs").select2({
-                    width: "100%",
-                    tags: true
+(function ($) {
+    var daysState = @json($daysData);
+    var activeDayIndex = null;
+    var draggedExercise = null;
+    var exercisesLoaded = false;
+    var exercisesCache = {};
+    var listUrl = @json(route('workout.exercise.gallery.json'));
+    var weekdays = @json($weekdays);
+    var labels = {
+        day: @json(__('message.day')),
+        openGallery: @json(__('message.open_exercise_gallery')),
+        dropHere: @json(__('message.drop_exercise_here')),
+        removeDay: @json(__('message.remove_day')),
+        removeExercise: @json(__('message.remove_exercise')),
+        restDay: @json(__('message.rest_day')),
+        weekday: @json(__('message.weekday')),
+        reps: @json(__('message.reps')),
+        time: @json(__('message.time')),
+        weight: @json(__('message.weight')),
+        rest: @json(__('message.rest')),
+        duration: @json(__('message.duration')),
+        addSet: @json(__('message.add_set')),
+        noExercises: @json(__('message.no_exercises_yet')),
+        sets: @json(__('message.sets'))
+    };
+
+    function weekdayOptions(selected) {
+        var html = '';
+        Object.keys(weekdays).forEach(function (key) {
+            html += '<option value="'+key+'"'+(selected === key ? ' selected' : '')+'>'+weekdays[key]+'</option>';
+        });
+        return html;
+    }
+
+    function syncHidden() {
+        var html = '';
+        daysState.forEach(function (day, di) {
+            html += '<input type="hidden" name="days['+di+'][name]" value="'+$('<div>').text(day.name || '').html()+'">';
+            html += '<input type="hidden" name="days['+di+'][weekday]" value="'+$('<div>').text(day.weekday || '').html()+'">';
+            html += '<input type="hidden" name="days['+di+'][is_rest]" value="'+(day.is_rest ? 1 : 0)+'">';
+            (day.exercises || []).forEach(function (ex, ei) {
+                html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][video_gallery_id]" value="'+(ex.video_gallery_id || '')+'">';
+                html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][exercise_id]" value="'+(ex.exercise_id || '')+'">';
+                html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][duration]" value="'+(ex.duration || '')+'">';
+                (ex.sets || []).forEach(function (set, si) {
+                    html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][sets]['+si+'][reps]" value="'+(set.reps ?? '')+'">';
+                    html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][sets]['+si+'][time]" value="'+(set.time ?? '')+'">';
+                    html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][sets]['+si+'][weight]" value="'+(set.weight ?? '')+'">';
+                    html += '<input type="hidden" name="days['+di+'][exercises]['+ei+'][sets]['+si+'][rest]" value="'+(set.rest ?? '')+'">';
                 });
-                tinymceEditor('.tinymce-description',' ',function (ed) {
-
-                }, 450)
-                var row = 0;
-                $('#add_button').on('click', function ()
-                {
-                    $(".select2tagsjs").select2("destroy");
-                    var tableBody = $('#table_list').find("tbody");
-                    var trLast = tableBody.find("tr:last");
-                    
-                    trLast.find(".removebtn").show().fadeIn(300);
-
-                    var trNew = trLast.clone();
-                    row = trNew.attr('row');
-                    row++;
-
-                    trNew.attr('id','row_'+row).attr('data-id',0).attr('row',row);
-                    trNew.find('[type="hidden"]').val(0).attr('data-id',0);
-
-                    trNew.find('[id^="workout_days_id_"]').attr('name',"workout_days_id["+row+"]").attr('id',"workout_days_id_"+row).val('');
-                    trNew.find('[id^="exercise_ids_"]').attr('name',"exercise_ids["+row+"][]").attr('id',"exercise_ids_"+row).val('');
-                    trNew.find('[id^="is_rest_no_"]').attr('name',"is_rest["+row+"]").attr('id',"is_rest_no_"+row).val('0');
-                    trNew.find('[id^="is_rest_yes_"]').attr('name',"is_rest["+row+"]").attr('id',"is_rest_yes_"+row).val('1').prop('checked', false);
-
-                    trNew.find('[id^="remove_"]').attr('id',"remove_"+row).attr('row',row);
-
-                    trLast.after(trNew);
-                    $(".select2tagsjs").select2({
-                        width: "100%",
-                        tags: true
-                    });
-                    resetSequenceNumbers();
-                });
-
-                $(document).on('click','.removebtn', function()
-                {
-                    var row = $(this).attr('row');
-                    var delete_row  = $('#row_'+row);
-                    // console.log(delete_row);
-                    var check_exists_id = delete_row.attr('data-id');
-                    var total_row = $('#table_list tbody tr').length;
-                    var user_response = confirm("{{ __('message.delete_msg') }}");
-                    if(!user_response) {
-                        return false;
-                    }
-
-                    if(total_row == 1){
-                        $(document).find('#add_button').trigger('click');
-                    }
-                    // console.log(check_exists_id);
-                    if(check_exists_id != 0 ) {
-                        $.ajax({
-                            url: "{{ route('workoutdays.exercise.delete')}}",
-                            type: 'post',
-                            data: {'id': check_exists_id, '_token': $('input[name=_token]').val()},
-                            dataType: 'json',
-                            success: function (response) {
-                                if(response['status']) {
-                                    delete_row.remove();
-                                    showMessage(response.message);
-                                } else {
-                                    errorMessage(response.message);
-                                }
-                            }
-                        });
-                    } else {
-                        delete_row.remove();
-                    }
-                    
-                    resetSequenceNumbers();
-                })
             });
-            function showMessage(message) {
-                Swal.fire({
-                    icon: 'success',
-                    title: "{{ __('message.done') }}",
-                    text: message,
-                    confirmButtonColor: "var(--bs-primary)",
-                    confirmButtonText: "{{ __('message.ok') }}"
-                });
-            }
+        });
+        $('#days_hidden').html(html);
+    }
 
-            function errorMessage(message) {
-                Swal.fire({
-                    icon: 'error',
-                    title: "{{ __('message.opps') }}",
-                    text: message,
-                    confirmButtonColor: "var(--bs-primary)",
-                    confirmButtonText: "{{ __('message.ok') }}"
-                });
+    function renderSetsEditor(di, ei, ex) {
+        if ((ex.type || 'sets') === 'duration') {
+            return '<div class="row"><div class="col-md-4"><label class="small">'+labels.duration+'</label>'+
+                '<input type="text" class="form-control form-control-sm ex-duration" data-day="'+di+'" data-ex="'+ei+'" value="'+(ex.duration || '')+'" placeholder="00:01:00"></div></div>';
+        }
+        var based = ex.based || 'reps';
+        var html = '<table class="ex-sets-table"><thead><tr><th>#</th>';
+        if (based === 'time') html += '<th>'+labels.time+'(s)</th>';
+        else html += '<th>'+labels.reps+'</th>';
+        html += '<th>'+labels.weight+'</th><th>'+labels.rest+'(s)</th><th></th></tr></thead><tbody>';
+        (ex.sets || []).forEach(function (set, si) {
+            html += '<tr data-day="'+di+'" data-ex="'+ei+'" data-set="'+si+'"><td>'+(si+1)+'</td>';
+            if (based === 'time') {
+                html += '<td><input type="number" min="0" class="form-control form-control-sm set-time" value="'+(set.time ?? '')+'"></td>';
+            } else {
+                html += '<td><input type="number" min="0" class="form-control form-control-sm set-reps" value="'+(set.reps ?? '')+'"></td>';
             }
+            html += '<td><input type="number" min="0" step="0.01" class="form-control form-control-sm set-weight" value="'+(set.weight ?? '')+'"></td>';
+            html += '<td><input type="number" min="0" class="form-control form-control-sm set-rest" value="'+(set.rest ?? '')+'"></td>';
+            html += '<td><button type="button" class="btn btn-sm btn-outline-danger remove-set">&times;</button></td></tr>';
+        });
+        html += '</tbody></table>';
+        html += '<button type="button" class="btn btn-sm btn-outline-primary mt-2 add-set" data-day="'+di+'" data-ex="'+ei+'">'+labels.addSet+'</button>';
+        return html;
+    }
+
+    function renderDays() {
+        var html = '';
+        daysState.forEach(function (day, di) {
+            html += '<div class="day-card" data-day-index="'+di+'">';
+            html += '<div class="row g-2 align-items-end mb-2">';
+            html += '<div class="col-md-4"><label class="small">'+labels.day+'</label><input type="text" class="form-control day-name" value="'+$('<div>').text(day.name||'').html()+'"></div>';
+            html += '<div class="col-md-3"><label class="small">'+labels.weekday+'</label><select class="form-control day-weekday">'+weekdayOptions(day.weekday || '')+'</select></div>';
+            html += '<div class="col-md-2"><div class="form-check mt-4"><input type="checkbox" class="form-check-input day-rest" id="rest_'+di+'" '+(day.is_rest ? 'checked' : '')+'><label class="form-check-label" for="rest_'+di+'">'+labels.restDay+'</label></div></div>';
+            html += '<div class="col-md-3 text-end">';
+            if (!day.is_rest) html += '<button type="button" class="btn btn-sm btn-outline-primary open-ex-drawer" data-day="'+di+'">'+labels.openGallery+'</button> ';
+            if (daysState.length > 1) html += '<button type="button" class="btn btn-sm btn-outline-danger remove-day" data-day="'+di+'">'+labels.removeDay+'</button>';
+            html += '</div></div>';
+
+            if (!day.is_rest) {
+                html += '<div class="day-dropzone" data-day="'+di+'">'+labels.dropHere+'</div>';
+                html += '<div class="day-exercises">';
+                (day.exercises || []).forEach(function (ex, ei) {
+                    html += '<div class="ex-item" data-day="'+di+'" data-ex="'+ei+'">';
+                    html += '<div class="ex-item-head"><img src="'+(ex.image_url || '{{ asset('images/file.png') }}')+'" alt="">';
+                    html += '<div class="meta"><strong>'+$('<div>').text(ex.title||'').html()+'</strong><div class="small text-muted">'+(ex.type||'sets')+(ex.based ? ' / '+ex.based : '')+'</div></div>';
+                    html += '<button type="button" class="btn btn-sm btn-danger remove-exercise">'+labels.removeExercise+'</button></div>';
+                    html += renderSetsEditor(di, ei, ex);
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+            html += '</div>';
+        });
+        $('#days_container').html(html);
+        syncHidden();
+    }
+
+    function addExerciseToDay(dayIndex, exercise) {
+        if (dayIndex === null || dayIndex === undefined || !daysState[dayIndex] || daysState[dayIndex].is_rest) return;
+        daysState[dayIndex].exercises = daysState[dayIndex].exercises || [];
+        daysState[dayIndex].exercises.push({
+            video_gallery_id: exercise.id,
+            exercise_id: exercise.source_exercise_id || null,
+            title: exercise.title,
+            type: exercise.type || 'sets',
+            based: exercise.based || 'reps',
+            image_url: exercise.image_url,
+            sets: JSON.parse(JSON.stringify(exercise.sets || [{reps:null,time:null,weight:null,rest:null}])),
+            duration: exercise.duration || ''
+        });
+        renderDays();
+    }
+
+    function openDrawer(dayIndex) {
+        activeDayIndex = dayIndex;
+        $('#ex_drawer_overlay, #ex_drawer').addClass('open');
+        if (!exercisesLoaded) loadExercises();
+    }
+    function closeDrawer() {
+        $('#ex_drawer_overlay, #ex_drawer').removeClass('open');
+        activeDayIndex = null;
+    }
+
+    function loadExercises() {
+        var $list = $('#ex_drawer_list');
+        $list.html('<div class="text-center text-muted py-4">...</div>');
+        $.getJSON(listUrl).done(function (res) {
+            exercisesLoaded = true;
+            var items = (res && res.data) ? res.data : [];
+            if (!items.length) {
+                $list.html('<div class="text-center text-muted py-4">'+labels.noExercises+'</div>');
+                return;
+            }
+            var html = '';
+            items.forEach(function (ex) {
+                exercisesCache[ex.id] = ex;
+                html += '<div class="ex-drawer-item" draggable="true" data-id="'+ex.id+'">';
+                html += '<img src="'+(ex.image_url || '{{ asset('images/file.png') }}')+'" alt="" draggable="false">';
+                html += '<p class="name">'+$('<div>').text(ex.title||'').html()+'</p>';
+                html += '<div class="small text-muted">'+(ex.type||'sets')+(ex.based ? ' / '+ex.based : '')+'</div></div>';
+            });
+            $list.html(html);
+        });
+    }
+
+    function togglePriceField() {
+        if ($('#user_id').val() === 'global') {
+            $('.audience-global').removeClass('d-none');
+            $('#price').prop('disabled', false);
+                                } else {
+            $('.audience-global').addClass('d-none');
+            $('#price').prop('disabled', true);
+        }
+    }
+
+    function initClientSelect() {
+        var $select = $('#user_id');
+        if (!$select.length) return;
+        if ($select.hasClass('select2-hidden-accessible')) {
+            $select.select2('destroy');
+        }
+        $select.removeClass('select2js');
+        $select.select2({
+            width: '100%',
+            allowClear: false,
+            placeholder: @json(__('message.select_name', ['select' => __('message.user')])),
+            ajax: {
+                url: @json(route('ajax-list', ['type' => 'user'])),
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return { q: params.term || '' };
+                },
+                processResults: function (data, params) {
+                    var term = (params.term || '').toLowerCase();
+                    var results = data.results || [];
+                    var globalLabel = @json(__('message.global'));
+                    var showGlobal = !term || globalLabel.toLowerCase().indexOf(term) !== -1 || 'global'.indexOf(term) !== -1;
+                    if (showGlobal) {
+                        results = [{ id: 'global', text: globalLabel }].concat(results);
+                    }
+                    return { results: results };
+                },
+                cache: true
+            }
+        });
+        $select.off('change.priceToggle').on('change.priceToggle', togglePriceField);
+        togglePriceField();
+    }
+
+    $(document).ready(function () {
+        renderDays();
+        initClientSelect();
+
+        $('#add_day_btn').on('click', function () {
+            daysState.push({ name: labels.day + ' ' + (daysState.length + 1), weekday: '', is_rest: 0, exercises: [] });
+            renderDays();
+        });
+
+        $(document).on('input', '.day-name', function () {
+            var di = $(this).closest('.day-card').data('day-index');
+            daysState[di].name = $(this).val();
+            syncHidden();
+        });
+        $(document).on('change', '.day-weekday', function () {
+            var di = $(this).closest('.day-card').data('day-index');
+            daysState[di].weekday = $(this).val();
+            syncHidden();
+        });
+        $(document).on('change', '.day-rest', function () {
+            var di = $(this).closest('.day-card').data('day-index');
+            daysState[di].is_rest = $(this).is(':checked') ? 1 : 0;
+            if (daysState[di].is_rest) daysState[di].exercises = [];
+            renderDays();
+        });
+        $(document).on('click', '.remove-day', function () {
+            if (daysState.length <= 1) return;
+            daysState.splice($(this).data('day'), 1);
+            renderDays();
+        });
+        $(document).on('click', '.open-ex-drawer', function (e) {
+            e.preventDefault();
+            openDrawer($(this).data('day'));
+        });
+        $(document).on('click', '.day-dropzone', function () {
+            openDrawer($(this).data('day'));
+        });
+        $(document).on('click', '.remove-exercise', function () {
+            var $item = $(this).closest('.ex-item');
+            daysState[$item.data('day')].exercises.splice($item.data('ex'), 1);
+            renderDays();
+        });
+        $(document).on('click', '.add-set', function () {
+            var di = $(this).data('day'), ei = $(this).data('ex');
+            daysState[di].exercises[ei].sets = daysState[di].exercises[ei].sets || [];
+            daysState[di].exercises[ei].sets.push({reps:null,time:null,weight:null,rest:null});
+            renderDays();
+        });
+        $(document).on('click', '.remove-set', function () {
+            var $tr = $(this).closest('tr');
+            var di = $tr.data('day'), ei = $tr.data('ex'), si = $tr.data('set');
+            if ((daysState[di].exercises[ei].sets || []).length <= 1) return;
+            daysState[di].exercises[ei].sets.splice(si, 1);
+            renderDays();
+        });
+        $(document).on('input', '.set-reps,.set-time,.set-weight,.set-rest,.ex-duration', function () {
+            var $el = $(this);
+            if ($el.hasClass('ex-duration')) {
+                daysState[$el.data('day')].exercises[$el.data('ex')].duration = $el.val();
+            } else {
+                var $tr = $el.closest('tr');
+                var set = daysState[$tr.data('day')].exercises[$tr.data('ex')].sets[$tr.data('set')];
+                if ($el.hasClass('set-reps')) set.reps = $el.val();
+                if ($el.hasClass('set-time')) set.time = $el.val();
+                if ($el.hasClass('set-weight')) set.weight = $el.val();
+                if ($el.hasClass('set-rest')) set.rest = $el.val();
+            }
+            syncHidden();
+        });
+
+        $('#ex_close_drawer, #ex_drawer_overlay').on('click', closeDrawer);
+        $(document).on('click', '.ex-drawer-item', function () {
+            var ex = exercisesCache[$(this).data('id')];
+            if (!ex || activeDayIndex === null) return;
+            addExerciseToDay(activeDayIndex, ex);
+            closeDrawer();
+        });
+        $(document).on('dragstart', '.ex-drawer-item', function (e) {
+            draggedExercise = exercisesCache[$(this).data('id')] || null;
+            $('body').addClass('ex-dragging');
+            if (e.originalEvent.dataTransfer) {
+                e.originalEvent.dataTransfer.effectAllowed = 'copy';
+                e.originalEvent.dataTransfer.setData('text/plain', String($(this).data('id')));
+            }
+        });
+        $(document).on('dragend', '.ex-drawer-item', function () {
+            draggedExercise = null;
+            $('body').removeClass('ex-dragging');
+            $('.day-dropzone').removeClass('is-dragover');
+        });
+        $(document).on('dragenter dragover', '.day-dropzone', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            $(this).addClass('is-dragover');
+            if (e.originalEvent.dataTransfer) e.originalEvent.dataTransfer.dropEffect = 'copy';
+        });
+        $(document).on('dragleave', '.day-dropzone', function (e) {
+            if (!this.contains(e.relatedTarget)) $(this).removeClass('is-dragover');
+        });
+        $(document).on('drop', '.day-dropzone', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            $(this).removeClass('is-dragover');
+            var dayIndex = $(this).data('day');
+            var ex = draggedExercise || exercisesCache[e.originalEvent.dataTransfer.getData('text/plain')];
+            if (!ex || !ex.id) return;
+            addExerciseToDay(dayIndex, ex);
+            closeDrawer();
+            draggedExercise = null;
+            $('body').removeClass('ex-dragging');
+        });
+    });
         })(jQuery);
     </script>
 @endpush
+
 <x-app-layout :assets="$assets ?? []">
     <div>
-        <?php $id = $id ?? null;?>
         @if(isset($id))
-            {{ html()->modelForm($data, 'PATCH', route('workout.update', $id) )->attribute('enctype', 'multipart/form-data')->open() }}
+            {{ html()->modelForm($data, 'PATCH', route('workout.update', $id))->attribute('enctype', 'multipart/form-data')->open() }}
         @else
             {{ html()->form('POST', route('workout.store'))->attribute('enctype', 'multipart/form-data')->open() }} 
         @endif
+
         <div class="row">
             <div class="col-lg-12">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between">
-                        <div class="header-title">
-                            <h4 class="card-title">{{ $pageTitle }}</h4>
-                        </div>
-                        <div class="card-action">
-                            <a href="{{ route('workout.index') }} " class="btn btn-sm btn-primary" role="button">{{ __('message.back') }}</a>
-                        </div>
+                        <div class="header-title"><h4 class="card-title">{{ $pageTitle }}</h4></div>
+                        <div class="card-action"><a href="{{ route('workout.index') }}" class="btn btn-sm btn-primary">{{ __('message.back') }}</a></div>
                     </div>
-
                     <div class="card-body">
                         <div class="row">
                             <div class="form-group col-md-4">
-                                {{ html()->label(__('message.title') . ' <span class="text-danger">*</span>', 'title')->class('form-control-label') }}
-                                {{ html()->text('title')->placeholder(__('message.title'))->class('form-control')->attribute('required','required') }}
+                                {{ html()->label(__('message.title').' <span class="text-danger">*</span>', 'title')->class('form-control-label') }}
+                                {{ html()->text('title', old('title', isset($data) ? $data->title : null))->class('form-control')->attribute('required','required') }}
                             </div>
 
                             <div class="form-group col-md-4">
-                                {{ html()->label(__('message.level').' <span class="text-danger">*</span>')->class('form-control-label') }}
-                                {{ html()->select('level_id', isset($id) ? [ optional($data->level)->id => optional($data->level)->title ] : [], old('level_id'))
-                                    ->class('select2js form-group level')
+                                {{ html()->label(__('message.user').' <span class="text-danger">*</span>')->class('form-control-label') }}
+                                {{ html()->select('user_id', $clientOptions, $uid)
+                                    ->id('user_id')
+                                    ->class('form-group client-global-select')
+                                    ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.user')]))
+                                    ->attribute('required', 'required')
+                                }}
+                                <small class="text-muted">{{ __('message.client_or_global_hint') }}</small>
+                            </div>
+
+                            <div class="form-group col-md-4 audience-global {{ ($uid === 'global') ? '' : 'd-none' }}">
+                                {{ html()->label(__('message.price').' <span class="text-danger">*</span>', 'price')->class('form-control-label') }}
+                                {{ html()->number('price', old('price', isset($data) ? $data->price : null))->id('price')->class('form-control')->attribute('min', 0)->attribute('step', '0.01') }}
+                            </div>
+
+                            <div class="form-group col-md-4">
+                                {{ html()->label(__('message.level'))->class('form-control-label') }}
+                                {{ html()->select('level_id', (isset($data) && $data->level) ? [$data->level->id => $data->level->title] : [], old('level_id', isset($data) ? $data->level_id : null))
+                                    ->class('select2js form-group')
                                     ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.level')]))
                                     ->attribute('data-ajax--url', route('ajax-list', ['type' => 'level']))
-                                    ->attribute('required', 'required') 
                                 }}
                             </div>
 
                             <div class="form-group col-md-4">
-                                {{ html()->label(__('message.workouttype').' <span class="text-danger">*</span>')->class('form-control-label') }}
-                                {{ html()->select('workout_type_id', isset($id) ? [ optional($data->workouttype)->id => optional($data->workouttype)->title ] : [], old('workout_type_id'))
-                                    ->class('select2js form-group workouttype')
+                                {{ html()->label(__('message.workouttype'))->class('form-control-label') }}
+                                {{ html()->select('workout_type_id', (isset($data) && $data->workouttype) ? [$data->workouttype->id => $data->workouttype->title] : [], old('workout_type_id', isset($data) ? $data->workout_type_id : null))
+                                    ->class('select2js form-group')
                                     ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.workouttype')]))
                                     ->attribute('data-ajax--url', route('ajax-list', ['type' => 'workout_type']))
-                                    ->attribute('required', 'required') 
                                 }}
                             </div>
 
                             <div class="form-group col-md-4">
-                                {{ html()->label(__('message.status') . ' <span class="text-danger">*</span>', 'status')->class('form-control-label') }}
-                                {{ html()->select('status',[ 'active' => __('message.active'), 'inactive' => __('message.inactive') ], old('status'))->class('form-control select2js')->attribute('required', 'required') }}
+                                {{ html()->label(__('message.status').' <span class="text-danger">*</span>', 'status')->class('form-control-label') }}
+                                {{ html()->select('status', ['active' => __('message.active'), 'inactive' => __('message.inactive')], old('status', isset($data) ? $data->status : 'active'))->class('form-control select2js')->attribute('required','required') }}
                             </div>
 
                             <div class="form-group col-md-4">
-                                <label class="form-control-label" for="image">{{ __('message.image') }} </label>
-                                <div class="">
-                                    <input class="form-control file-input" type="file" name="workout_image" accept="image/*" id="image">
-                                </div>
-                            </div>
-                            
-                            @if( isset($id) && getMediaFileExit($data, 'workout_image'))
-                                <div class="col-md-2 mb-2 position-relative">
-                                    <img id="workout_image_preview" src="{{ getSingleMedia($data,'workout_image') }}" alt="workout-image" class="avatar-100 mt-1">
-                                    <a class="text-danger remove-file" href="{{ route('remove.file', ['id' => $data->id, 'type' => 'workout_image']) }}"
-                                        data--submit='confirm_form'
-                                        data--confirmation='true'
-                                        data--ajax='true'
-                                        data-toggle='tooltip'
-                                        title='{{ __("message.remove_file_title" , ["name" =>  __("message.image") ]) }}'
-                                        data-title='{{ __("message.remove_file_title" , ["name" =>  __("message.image") ]) }}'
-                                        data-message='{{ __("message.remove_file_msg") }}'
-                                    >
-                                        <svg width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path opacity="0.4" d="M16.34 1.99976H7.67C4.28 1.99976 2 4.37976 2 7.91976V16.0898C2 19.6198 4.28 21.9998 7.67 21.9998H16.34C19.73 21.9998 22 19.6198 22 16.0898V7.91976C22 4.37976 19.73 1.99976 16.34 1.99976Z" fill="currentColor"></path>
-                                            <path d="M15.0158 13.7703L13.2368 11.9923L15.0148 10.2143C15.3568 9.87326 15.3568 9.31826 15.0148 8.97726C14.6728 8.63326 14.1198 8.63426 13.7778 8.97626L11.9988 10.7543L10.2198 8.97426C9.87782 8.63226 9.32382 8.63426 8.98182 8.97426C8.64082 9.31626 8.64082 9.87126 8.98182 10.2123L10.7618 11.9923L8.98582 13.7673C8.64382 14.1093 8.64382 14.6643 8.98582 15.0043C9.15682 15.1763 9.37982 15.2613 9.60382 15.2613C9.82882 15.2613 10.0518 15.1763 10.2228 15.0053L11.9988 13.2293L13.7788 15.0083C13.9498 15.1793 14.1728 15.2643 14.3968 15.2643C14.6208 15.2643 14.8448 15.1783 15.0158 15.0083C15.3578 14.6663 15.3578 14.1123 15.0158 13.7703Z" fill="currentColor"></path>
-                                        </svg>
-                                    </a>
-                                </div>
-                            @endif
-                            
-                            <div class="form-group col-md-4">
-                                {{ html()->label(__('message.visibility'))->class('form-control-label') }}
-                                <div class="form-check">
-                                    <div class="custom-control custom-radio d-inline-block col-4">
-                                        <label class="form-check-label" for="visibility-public">{{ __('message.public') }}</label>
-                                        {{ html()->radio('visibility', old('visibility') == 'public' || true, 'public')->class('form-check-input')->id('visibility-public')}}
-                                    </div>
-                                    <div class="custom-control custom-radio d-inline-block col-4">
-                                        <label class="form-check-label" for="visibility-private">{{ __('message.private') }}</label>
-                                        {{ html()->radio('visibility', old('visibility') == 'private', 'private')->class('form-check-input')->id('visibility-private') }}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="form-group col-md-4">
-                                {{ html()->label(__('message.is_premium'), 'is_premium-1')->class('form-control-label') }}
-                                <div class="form-check">
-                                    {!! html()->hidden('is_premium', 0)->class('form-check-input') !!}
-                                    {!! html()->checkbox('is_premium', null, 1)->id('is_premium-1')->class('form-check-input') !!}
-                                </div>
-                            </div>
-
-                            <div class="form-group col-md-12">
-                                {{ html()->label(__('message.description'))->for('description')->class('form-control-label') }}
-                                {{ html()->textarea('description', null)->class('form-control tinymce-description')->placeholder(__('message.description')) }}
+                                <label class="form-control-label">{{ __('message.image') }}</label>
+                                <input class="form-control" type="file" name="workout_image" accept="image/*">
                             </div>
                         </div>
 
                         <hr>
-                        <h5 class="mb-3">{{__('message.workout_days')}} <button type="button" id="add_button" class="btn btn-sm btn-primary float-end">{{ __('message.add',['name' => '']) }}</button></h5>
-                        <div class="row">
-                            <div class="col-md-12">
-                                <table id="table_list" class="table workout_days_table table-responsive">
-                                    <thead>
-                                        <tr>
-                                            <th class="col-md-1">#</th>                                            
-                                            <th class="col-md-3">{{ __('message.exercise') }}</th>
-                                            <th class="col-md-3">{{ __('message.is_rest') }}</th>
-                                            <th class="col-md-2">{{ __('message.action') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                    @if(isset($id) && count($data->workoutDay) > 0)
-                                        @foreach($data->workoutDay as $key => $field)
-                                            <tr id="row_{{ $key }}" row="{{ $key }}" data-id="{{ $field->id }}">
-                                                <td></td>
-                                                <td>
-                                                    <div class="form-group" id="exercise_ids_{{$key}}">
-                                                        <input type="hidden" name="workout_days_id[{{$key}}]" class="form-control" value="{{ $field->id }}" id="workout_days_id_{{$key}}" />
-                                                        <div class="form-group">
-                                                            {{ html()->select('exercise_ids[' . $key . '][]', $field->exercise_data ?? [], old('exercise_ids[' . $key . ']', $field->exercise_ids ?? []))
-                                                                ->class('select2tagsjs form-group exercise')
-                                                                ->multiple('multiple')
-                                                                ->id('exercise_ids_' . $key)
-                                                                ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.exercise')]))
-                                                                ->attribute('data-ajax--url', route('ajax-list', ['type' => 'exercise'])) 
-                                                            }}
-                                                        </div>
-                                                        
-                                                    </div>
-                                                </td>
-                                                <td>
-                                                    <div class="form-group">
-                                                        <input type="hidden" name="is_rest[{{$key}}]" value="0" id="is_rest_no_{{$key}}">
-                                                        {{ html()->checkbox('is_rest[' . $key . ']', $field->is_rest ?? 0, $field->is_rest ?? null)->class('form-check-input')->id('is_rest_yes_' . $key) }}
-                                                    </div>                                                    
-                                                </td>
-                                                <td>
-                                                    <a href="javascript:void(0)" id="remove_{{$key}}" class="removebtn btn btn-sm btn-icon btn-danger" row="{{$key}}">
-                                                        <span class="btn-inner">
-                                                            <svg width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor">
-                                                                <path d="M19.3248 9.46826C19.3248 9.46826 18.7818 16.2033 18.4668 19.0403C18.3168 20.3953 17.4798 21.1893 16.1088 21.2143C13.4998 21.2613 10.8878 21.2643 8.27979 21.2093C6.96079 21.1823 6.13779 20.3783 5.99079 19.0473C5.67379 16.1853 5.13379 9.46826 5.13379 9.46826" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                                <path d="M20.708 6.23975H3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                                <path d="M17.4406 6.23973C16.6556 6.23973 15.9796 5.68473 15.8256 4.91573L15.5826 3.69973C15.4326 3.13873 14.9246 2.75073 14.3456 2.75073H10.1126C9.53358 2.75073 9.02558 3.13873 8.87558 3.69973L8.63258 4.91573C8.47858 5.68473 7.80258 6.23973 7.01758 6.23973" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                            </svg>
-                                                        </span>
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    @else
-                                        <tr id="row_0" row="0" data-id="0">
-                                            <td></td>
-                                            <td>
-                                                <div class="form-group" id="exercise_ids_0">
-                                                    <input type="hidden" name="workout_days_id[0]" class="form-control" value="0" id="workout_days_id_0" />
-                                                    {{ html()->select('exercise_ids[0][]', $exerciseOptions ?? [], old('exercise_ids[0]', []))
-                                                        ->class('select2tagsjs form-group exercise')
-                                                        ->multiple('multiple')
-                                                        ->id('exercise_ids_0')
-                                                        ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.exercise')]))
-                                                        ->attribute('data-ajax--url', route('ajax-list', ['type' => 'exercise'])) 
-                                                    }}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div class="form-group">
-                                                    <input type="hidden" name="is_rest[0]" value="0" id="is_rest_no_0">
-                                                    {!! html()->checkbox('is_rest[0]', old('is_rest.0', 0), 1)
-                                                    ->class('form-check-input')
-                                                    ->id('is_rest_yes_1') !!}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <a href="javascript:void(0)" id="remove_0" class="removebtn btn btn-sm btn-icon btn-danger" row="0">
-                                                    <span class="btn-inner">
-                                                        <svg width="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor">
-                                                            <path d="M19.3248 9.46826C19.3248 9.46826 18.7818 16.2033 18.4668 19.0403C18.3168 20.3953 17.4798 21.1893 16.1088 21.2143C13.4998 21.2613 10.8878 21.2643 8.27979 21.2093C6.96079 21.1823 6.13779 20.3783 5.99079 19.0473C5.67379 16.1853 5.13379 9.46826 5.13379 9.46826" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                            <path d="M20.708 6.23975H3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                            <path d="M17.4406 6.23973C16.6556 6.23973 15.9796 5.68473 15.8256 4.91573L15.5826 3.69973C15.4326 3.13873 14.9246 2.75073 14.3456 2.75073H10.1126C9.53358 2.75073 9.02558 3.13873 8.87558 3.69973L8.63258 4.91573C8.47858 5.68473 7.80258 6.23973 7.01758 6.23973" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                                                        </svg>
-                                                    </span>
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    @endif
-                                    </tbody>
-                                </table>
-                            </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="mb-0">{{ __('message.workout_days') }}</h5>
+                            <button type="button" class="btn btn-sm btn-primary" id="add_day_btn">{{ __('message.add_day') }}</button>
                         </div>
+                        <div id="days_container"></div>
+                        <div id="days_hidden"></div>
+
                         <hr>
-                        {{ html()->submit( __('message.save') )->class('btn btn-md btn-primary float-end') }}
+                        {{ html()->submit(__('message.save'))->class('btn btn-md btn-primary float-end') }}
                     </div>
                 </div>
             </div>
         </div>
+
         @if(isset($id))
             {{ html()->closeModelForm() }}
         @else
             {{ html()->form()->close() }}
         @endif
     </div>
+
+    <div class="ex-drawer-overlay" id="ex_drawer_overlay"></div>
+    <aside class="ex-drawer" id="ex_drawer">
+        <div class="ex-drawer-header">
+            <h5 class="mb-0">{{ __('message.exercise_gallery') }}</h5>
+            <button type="button" class="btn btn-sm btn-light" id="ex_close_drawer">&times;</button>
+        </div>
+        <div class="ex-drawer-body" id="ex_drawer_list"></div>
+    </aside>
 </x-app-layout>

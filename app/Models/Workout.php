@@ -16,13 +16,14 @@ class Workout extends Model implements HasMedia
     use HasFactory, InteractsWithMedia;
     use HasSlug;
 
-    protected $fillable = [ 'user_id', 'title', 'slug', 'description', 'status', 'workout_type_id', 'level_id', 'is_premium', 'visibility' ];
+    protected $fillable = [ 'user_id', 'title', 'slug', 'description', 'status', 'workout_type_id', 'level_id', 'is_premium', 'visibility', 'price' ];
 
     protected $casts = [
         'workout_type_id'   => 'integer',
         'level_id'          => 'integer',
         'is_premium'        => 'integer',
         'user_id'           => 'integer',
+        'price'             => 'float',
     ];
 
     public function workouttype()
@@ -33,6 +34,11 @@ class Workout extends Model implements HasMedia
     public function level()
     {
         return $this->belongsTo(Level::class, 'level_id', 'id');
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
     }
 
 

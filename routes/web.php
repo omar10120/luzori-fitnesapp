@@ -175,6 +175,9 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
     Route::get('videogallery-list-json', [VideoGalleryController::class, 'listJson'])->name('videogallery.list.json');
 
     Route::resource('workout', WorkoutController::class);
+    Route::get('workout/{id}/duplicate', [WorkoutController::class, 'duplicate'])->name('workout.duplicate');
+    Route::get('workout/{id}/pdf', [WorkoutController::class, 'pdf'])->name('workout.pdf');
+    Route::get('workout-exercise-gallery-json', [WorkoutController::class, 'exerciseGalleryJson'])->name('workout.exercise.gallery.json');
 
     Route::post('workoutdays-exercise-delete', [ WorkoutController::class , 'workoutDaysExerciseDelete'])->name('workoutdays.exercise.delete');
 
