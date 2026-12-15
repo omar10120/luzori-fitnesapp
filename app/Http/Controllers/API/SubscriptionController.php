@@ -20,13 +20,7 @@ class SubscriptionController extends Controller
         $subscription = Subscription::mySubscription()
             ->with([
                 'user',
-                'package.diet.categorydiet',
-                'package.diet.userFavouriteDiet' => function ($q) use ($userId) {
-                    $q->where('user_id', $userId);
-                },
-                'package.advice.options',
-                'package.packageExercise.originalExercise',
-                'package.exercise',
+                'package',
             ]);
 
         $subscription->when(request('id'), function ($q) {
@@ -71,19 +65,22 @@ class SubscriptionController extends Controller
         $data['user_id'] = $user_id;
         $data['status'] = config('constant.SUBSCRIPTION_STATUS.PENDING');
         $data['subscription_start_date'] = date('Y-m-d H:i:s');
-        $data['is_follow_up'] = $data['is_follow_up'] == 1 ? 1 : 0;
-        $data['total_amount'] = $package_data->price + ($data['is_follow_up'] == 1 ? $package_data->follow_up_price : 0);
-        
+        $includesFollowUp = (bool) ($package_data->includes_follow_up ?? false);
+        $data['is_follow_up'] = $includesFollowUp || (!empty($data['is_follow_up']) && (int) $data['is_follow_up'] === 1) ? 1 : 0;
+        $extraFollowUp = (!$includesFollowUp && $data['is_follow_up'] == 1) ? ($package_data->follow_up_price ?? 0) : 0;
+        $data['total_amount'] = $package_data->price + $extraFollowUp;
 
-        if($get_existing_plan)
-        {
-            $active_plan_left_days = $this->check_days_left_plan($get_existing_plan, $data);
-            if($package_data->id != $get_existing_plan->package_id)
-            {
-                $get_existing_plan->update([
-                    'status' => config('constant.SUBSCRIPTION_STATUS.INACTIVE')
+        $existingSubscription = Subscription::where('user_id', $user_id)
+            ->where('status', config('constant.SUBSCRIPTION_STATUS.ACTIVE'))
+            ->latest('id')
+            ->first();
+
+        if ($existingSubscription) {
+            $active_plan_left_days = $this->check_days_left_plan($existingSubscription, $data);
+            if ($package_data->id != $existingSubscription->package_id) {
+                $existingSubscription->update([
+                    'status' => config('constant.SUBSCRIPTION_STATUS.INACTIVE'),
                 ]);
-                $get_existing_plan->save();
             }
         }
         $data['subscription_end_date'] = $this->get_plan_expiration_date( $data['subscription_start_date'], $package_data->duration_unit, $active_plan_left_days, $package_data->duration );
@@ -93,6 +90,11 @@ class SubscriptionController extends Controller
         $subscription = Subscription::create($data);
 
         if( $subscription->payment_status == 'paid' ) {
+            Subscription::where('user_id', $user_id)
+                ->where('id', '!=', $subscription->id)
+                ->where('status', config('constant.SUBSCRIPTION_STATUS.ACTIVE'))
+                ->update(['status' => config('constant.SUBSCRIPTION_STATUS.INACTIVE')]);
+
             $subscription->status = config('constant.SUBSCRIPTION_STATUS.ACTIVE');
             $subscription->food_recognition_limit = $package_data->food_recognition_limit ?? 0;
             $subscription->save();

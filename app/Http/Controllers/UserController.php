@@ -29,7 +29,7 @@ class UserController extends Controller
      */
     public function index(UsersDataTable $dataTable)
     {
-        $pageTitle = __('message.list_form_title', ['form' => __('message.user')]);
+        $pageTitle = __('message.all_clients');
         $auth_user = AuthHelper::authSession();
         if (!$auth_user->can('user-list')) {
             $message = __('message.permission_denied_for_account');
@@ -38,7 +38,7 @@ class UserController extends Controller
 
         $assets = ['data-table'];
 
-        $headerAction = $auth_user->can('user-add') ? '<a href="' . route('users.create') . '" class="btn btn-sm btn-primary" role="button">' . __('message.add_form_title', ['form' => __('message.user')]) . '</a>' : '';
+        $headerAction = $auth_user->can('user-add') ? '<a href="' . route('users.create') . '" class="btn btn-sm btn-dark text-warning" role="button">+ ' . __('message.add_new') . '</a>' : '';
 
         return $dataTable->render('global.user-datatable', compact('pageTitle', 'auth_user', 'assets', 'headerAction'));
     }
@@ -76,6 +76,7 @@ class UserController extends Controller
         $request['password'] = bcrypt($request->password);
         $request['username'] = $request->username ?? stristr($request->email, "@", true) . rand(100, 1000);
         $request['display_name'] = $request['first_name'] . " " . $request['last_name'];
+        $request['created_by'] = auth()->id();
         $user = User::create($request->all());
 
         storeMediaFile($user, $request->profile_image, 'profile_image');
@@ -149,28 +150,165 @@ class UserController extends Controller
             return redirect()->back()->withErrors($message);
         }
 
-        $pageTitle = __('message.view_form_title', ['form' => __('message.user')]);
-        $data = User::with('userProfile', 'roles')->findOrFail($id);
+        $data = User::with(['userProfile', 'roles', 'clientGroup', 'clientType'])->findOrFail($id);
         $profileImage = getSingleMedia($data, 'profile_image');
+        $activeSubscription = \App\Models\Subscription::with('package')
+            ->where('user_id', $id)
+            ->where('status', config('constant.SUBSCRIPTION_STATUS.ACTIVE'))
+            ->latest('id')
+            ->first();
+        $activePackage = $activeSubscription?->package;
 
         $type = $tab ?? 'detail';
+        $tabTitles = [
+            'detail' => __('message.profile_overview'),
+            'observations' => __('message.observations'),
+            'challenges' => __('message.challenges'),
+            'check-ins' => __('message.check_ins'),
+            'habits' => __('message.habits'),
+            'medical' => __('message.medical'),
+            'medical-case' => __('message.medical_case'),
+            'injuries' => __('message.injuries'),
+            'health-tracking' => __('message.health_tracking'),
+            'inbody' => __('message.inbody'),
+            'measurements' => __('message.measurements'),
+            'health-metrics' => __('message.health_metrics'),
+            'nutrition' => __('message.nutrition'),
+            'diets' => __('message.diets'),
+            'diet-builder' => __('message.diet_builder'),
+            'meal-gallery' => __('message.meal_gallery'),
+            'files' => __('message.files'),
+            'gallery' => __('message.gallery'),
+            'workout' => __('message.workout'),
+            'resistance' => __('message.resistance'),
+            'fitness' => __('message.fitness'),
+            'mobility' => __('message.mobility'),
+            'weight-log' => __('message.weight_log'),
+            'subscription' => __('message.finance'),
+            'workout-history' => __('message.workout_history'),
+            'diet-history' => __('message.diet_history'),
+            'matrix' => __('message.matrix'),
+            'daily-step-water-tracking' => __('message.daily_step_water_tracking'),
+        ];
+        $pageTitle = $tabTitles[$type] ?? __('message.profile_overview');
+
+        $profileTabs = [
+            'detail', 'files', 'gallery', 'observations', 'challenges', 'check-ins', 'habits',
+            'medical', 'medical-case', 'injuries',
+            'health-tracking', 'inbody', 'measurements', 'health-metrics',
+            'nutrition', 'diets', 'diet-builder', 'meal-gallery',
+            'workout', 'resistance', 'fitness', 'mobility', 'weight-log', 'subscription',
+        ];
+
+        if (in_array($type, $profileTabs, true)) {
+            $observations = collect();
+            $pendingCheckIns = collect();
+            $injuries = collect();
+            $inbodyRecords = collect();
+            $workoutPlans = collect();
+            $clientInjuries = collect();
+            $weightLogs = collect();
+            $assignedDiets = collect();
+            $mealGallery = collect();
+            $clientNotes = \App\Models\ClientNote::with('agent')
+                ->where('user_id', $id)
+                ->latest('contact_date')
+                ->latest('id')
+                ->take(5)
+                ->get();
+            $data->loadMissing('followUp');
+            $assets = [];
+
+            if ($type === 'observations') {
+                $observations = \App\Models\ClientObservation::with('creator')
+                    ->where('user_id', $id)
+                    ->latest()
+                    ->get();
+            }
+            if ($type === 'check-ins') {
+                $pendingCheckIns = \App\Models\ClientCheckInSchedule::with('checkIn')
+                    ->where('user_id', $id)
+                    ->whereIn('status', ['upcoming', 'unsubmitted'])
+                    ->orderBy('due_at')
+                    ->get();
+            }
+            if ($type === 'injuries') {
+                $injuries = \App\Models\ClientInjury::with('injure')
+                    ->where('user_id', $id)
+                    ->latest()
+                    ->get();
+            }
+            $medicalCases = collect();
+            if ($type === 'medical-case') {
+                $medicalCases = \App\Models\ClientMedicalCase::where('user_id', $id)->latest()->get();
+            }
+            if ($type === 'inbody' || $type === 'health-tracking') {
+                if ($type === 'health-tracking') {
+                    return redirect()->route('users.show', [$id, 'inbody']);
+                }
+                $inbodyRecords = \App\Models\ClientInbodyRecord::where('user_id', $id)
+                    ->latest('recorded_at')
+                    ->latest('id')
+                    ->get();
+            }
+            if (in_array($type, ['resistance', 'fitness', 'mobility'], true)) {
+                $workoutPlans = \App\Models\Workout::with(['fitnessCategory', 'mobilityCategory'])
+                    ->where('user_id', $id)
+                    ->where('plan_type', $type)
+                    ->latest('id')
+                    ->get();
+                $clientInjuries = \App\Models\ClientInjury::with('injure')
+                    ->where('user_id', $id)
+                    ->latest()
+                    ->get();
+            }
+            if ($type === 'weight-log') {
+                $weightLogs = \App\Models\UserGraph::where('user_id', $id)
+                    ->where('type', 'weight')
+                    ->orderByDesc('date')
+                    ->orderByDesc('id')
+                    ->get();
+            }
+            if (in_array($type, ['diets', 'diet-builder'], true)) {
+                $assignedDiets = Diet::where('user_id', $id)->latest('id')->get();
+            }
+            if ($type === 'medical') {
+                return redirect()->route('users.show', [$id, 'medical-case']);
+            }
+            if ($type === 'nutrition') {
+                return redirect()->route('users.show', [$id, 'diets']);
+            }
+            if ($type === 'workout') {
+                return redirect()->route('users.show', [$id, 'resistance']);
+            }
+            if ($type === 'subscription') {
+                return $dataTable->with('user_id', $id)->render('users.client_profile', compact(
+                    'pageTitle', 'data', 'type', 'profileImage', 'activeSubscription', 'activePackage',
+                    'observations', 'pendingCheckIns', 'injuries', 'inbodyRecords', 'workoutPlans',
+                    'clientInjuries', 'weightLogs', 'assignedDiets', 'mealGallery', 'clientNotes', 'medicalCases', 'assets'
+                ));
+            }
+
+            return view('users.client_profile', compact(
+                'pageTitle', 'data', 'type', 'profileImage', 'activeSubscription', 'activePackage',
+                'observations', 'pendingCheckIns', 'injuries', 'inbodyRecords', 'workoutPlans',
+                'clientInjuries', 'weightLogs', 'assignedDiets', 'mealGallery', 'clientNotes', 'medicalCases', 'assets'
+            ));
+        }
 
         switch ($type) {
-            case 'detail':
-                return view('users.profile', compact('pageTitle', 'data', 'type'));
-
-            case 'subscription':
-                return $dataTable->with('user_id', $id)->render('users.profile', compact('pageTitle', 'data', 'profileImage', 'type', 'pageTitle'));
+            case 'workout-history':
+            case 'diet-history':
+                return view('users.profile', compact('pageTitle', 'data', 'profileImage', 'type', 'activeSubscription', 'activePackage'));
 
             case 'matrix':
-                return view('users.profile', compact('pageTitle', 'data', 'type'));
+                return view('users.profile', compact('pageTitle', 'data', 'type', 'activeSubscription', 'activePackage'));
 
             case 'daily-step-water-tracking':
-                $goals = $data->userGraph()->latestPerType()->pluck('value','type');                
+                $goals = $data->userGraph()->latestPerType()->pluck('value','type');
                 $filter = request('type', 'week');
 
-                $stepGraph = $data->userProfile ? $data->userProfile->dailyStepsGoals()->latestData($data->id)->filter($filter)->orderBy('date', 'asc')->get(['date', 'value', 'goal_value']) : collect();   
-    
+                $stepGraph = $data->userProfile ? $data->userProfile->dailyStepsGoals()->latestData($data->id)->filter($filter)->orderBy('date', 'asc')->get(['date', 'value', 'goal_value']) : collect();
                 $waterGraph = $data->userProfile ? $data->userProfile->dailyWaterGoals()->latestData($data->id)->filter($filter)->orderBy('date', 'asc')->get(['date', 'value', 'goal_value']) : collect();
 
                 if (request()->ajax()) {
@@ -180,7 +318,6 @@ class UserController extends Controller
                     $goals  = [];
                     foreach ($dates as $date) {
                         $row = $graph->firstWhere('date', $date);
-
                         $values[] = $row->value ?? 0;
                         $goals[]  = $row->goal_value ?? 0;
                     }
@@ -199,12 +336,28 @@ class UserController extends Controller
                     'water_graph' => $waterGraph,
                     'step_circle' => $data->userProfile?->step_circle ?? [],
                     'water_circle' => $data->userProfile?->water_circle ?? [],
-                ];                
+                ];
                 return view('users.profile', compact('pageTitle', 'data', 'type', 'tracking'));
 
             default:
-                return view('users.profile', compact('pageTitle', 'data', 'type'));
+                return view('users.client_profile', compact('pageTitle', 'data', 'type', 'profileImage', 'activeSubscription', 'activePackage'));
         }
+    }
+
+    public function toggleBlacklist($id)
+    {
+        $auth = auth()->user();
+        if (!$auth->can('user-edit')) {
+            return redirect()->back()->withErrors(__('message.permission_denied_for_account'));
+        }
+        $client = User::where('user_type', 'user')->findOrFail($id);
+        $client->is_blacklisted = !$client->is_blacklisted;
+        $client->save();
+
+        return redirect()->route('users.show', $client->id)
+            ->withSuccess($client->is_blacklisted
+                ? __('message.added_to_blacklist')
+                : __('message.removed_from_blacklist'));
     }
 
     /**
@@ -268,6 +421,19 @@ class UserController extends Controller
         return redirect()->back()->withSuccess(__('message.update_form', ['form' => __('message.user')]));
     }
 
+    public function deactivate($id)
+    {
+        if (!auth()->user()->can('user-edit')) {
+            return redirect()->back()->withErrors(__('message.permission_denied_for_account'));
+        }
+
+        $user = User::where('user_type', 'user')->findOrFail($id);
+        $user->status = 'inactive';
+        $user->save();
+
+        return redirect()->back()->withSuccess(__('message.user_deactivated'));
+    }
+
     /**
      * Remove the specified resource from storage.
      *
@@ -315,6 +481,14 @@ class UserController extends Controller
 
     public function assignDietSave(Request $request)
     {
+        if (packageProgramLimitReached('diet', request('user_id'))) {
+            return response()->json([
+                'status' => false,
+                'event' => 'validation',
+                'message' => __('message.package_limit_reached', ['form' => __('message.diet')]),
+            ], 422);
+        }
+
         $data = $request->all();
         unset($data['_token']);
         AssignDiet::updateOrCreate(['user_id' => request('user_id'), 'diet_id' => request('diet_id')]);
@@ -380,6 +554,14 @@ class UserController extends Controller
     }
     public function assignWorkoutSave(Request $request)
     {
+        if (packageProgramLimitReached('workout', request('user_id'))) {
+            return response()->json([
+                'status' => false,
+                'event' => 'validation',
+                'message' => __('message.package_limit_reached', ['form' => __('message.workout')]),
+            ], 422);
+        }
+
         $data = $request->all();
         unset($data['_token']);
         AssignWorkout::updateOrCreate(['user_id' => request('user_id'), 'workout_id' => request('workout_id')]);

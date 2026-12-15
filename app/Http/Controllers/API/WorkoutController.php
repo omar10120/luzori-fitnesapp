@@ -107,6 +107,14 @@ class WorkoutController extends Controller
 
     public function storeCustomWorkout(Request $request)
     {
+        if (!packageAllowsWorkoutEdit(auth()->id())) {
+            return json_message_response(__('message.permission_denied_for_account'), 403);
+        }
+
+        if (packageProgramLimitReached('workout', auth()->id())) {
+            return json_message_response(__('message.package_limit_reached', ['form' => __('message.workout')]), 422);
+        }
+
         $validated = $this->validateCustomWorkoutRequest($request);
 
         $workout = DB::transaction(function () use ($validated) {
@@ -134,6 +142,10 @@ class WorkoutController extends Controller
 
     public function updateCustomWorkout(Request $request)
     {
+        if (!packageAllowsWorkoutEdit(auth()->id())) {
+            return json_message_response(__('message.permission_denied_for_account'), 403);
+        }
+
         $validated = $this->validateCustomWorkoutRequest($request, true);
 
         $workout = Workout::where('user_id', auth()->id())->find($validated['id']);

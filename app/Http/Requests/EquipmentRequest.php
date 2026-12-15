@@ -3,75 +3,46 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\Exceptions\HttpResponseException;
 
-
 class EquipmentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
     public function authorize()
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
     public function rules()
     {
-        $method = strtolower($this->method());
-
-        $rules = [];
-        switch ($method) {
-            case 'post':
-                $rules = [
-                    'title' => 'required',
-                    'equipment_image' => 'nullable|image|mimes:jpg,jpeg,png',
-                ];
-                break;
-            case 'patch':
-                $rules = [
-                    'title' => 'required',
-                    'equipment_image' => 'nullable|image|mimes:jpg,jpeg,png',
-                ];
-                break;
-        }
-
-        return $rules;
+        return [
+            'name_ar' => 'required|string|max:255',
+            'name_en' => 'required|string|max:255',
+            'status' => 'nullable|in:active,inactive',
+            'equipment_image' => 'nullable|image|mimes:jpg,jpeg,png',
+        ];
     }
 
-    public function messages()
+    protected function prepareForValidation()
     {
-        return [ ];
+        $this->merge([
+            'status' => $this->input('status', 'active'),
+            'title' => $this->input('name_en') ?: $this->input('name_ar'),
+        ]);
     }
 
-     /**
-     * @param Validator $validator
-     */
     protected function failedValidation(Validator $validator)
     {
         $data = [
             'status' => true,
             'message' => $validator->errors()->first(),
-            'all_message' =>  $validator->errors()
+            'all_message' => $validator->errors(),
         ];
 
-        if ( request()->is('api*')){
-           throw new HttpResponseException( response()->json($data,422) );
+        if (request()->is('api*') || $this->ajax()) {
+            throw new HttpResponseException(response()->json($data, 422));
         }
 
-        if ($this->ajax()) {
-            throw new HttpResponseException(response()->json($data,422));
-        } else {
-            throw new HttpResponseException(redirect()->back()->withInput()->with('errors', $validator->errors()));
-        }
+        throw new HttpResponseException(redirect()->back()->withInput()->with('errors', $validator->errors()));
     }
 }

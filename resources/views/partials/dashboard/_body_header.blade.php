@@ -220,12 +220,29 @@
           }
       }
 
-      .create-exercise-btn {
+      .create-new-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     white-space: nowrap;
     line-height: 1.2;
+}
+.create-new-menu {
+    min-width: 220px;
+    padding: 0.5rem 0;
+}
+.create-new-menu .dropdown-item {
+    padding: 0.55rem 1rem;
+}
+.create-new-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #f3f4f6;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
 }
 
    /* =========================================================
@@ -258,23 +275,23 @@
         height: 42px;              /* match button height */
     }
 
-    /* 3. Create-Exercise button = full-width row */
-    .navbar-list > .create-exercise-item {
+    /* 3. Create New button = full-width row */
+    .navbar-list > .create-new-item {
         flex: 0 0 100%;
         max-width: 100%;
         width: 100%;
         margin: 0;
     }
-    .create-exercise-item .create-exercise-btn {
+    .create-new-item .create-new-btn {
         width: 100%;
-        min-height: 44px;          /* proper tap target */
+        min-height: 44px;
         padding: 0.6rem 1rem;
-        margin-top: 0 !important;  /* kill mt-lg-1 */
+        margin-top: 0 !important;
         font-size: 0.9rem;
     }
 
     /* 4. All icon dropdowns sit in one row */
-    .navbar-list > .nav-item:not(.client-search):not(.create-exercise-item) {
+    .navbar-list > .nav-item:not(.client-search):not(.create-new-item) {
         flex: 0 0 auto;
         margin: 0;
         display: inline-flex;
@@ -328,7 +345,7 @@
 }
 
 /* keep this base rule outside the media query */
-.create-exercise-btn {
+.create-new-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -491,10 +508,71 @@
               <div id="client-search-results" class="client-search-results"></div>
           </div>
         </li>
-        <li class="nav-item create-exercise-item">
-            <a href="{{ url('/admin/exercise/create') }}" class="btn btn-primary btn-sm rounded-pill px-3 mt-lg-1 create-exercise-btn">
-                Create New Exercise
-            </a>
+        <li class="nav-item dropdown create-new-item">
+          <a class="btn btn-primary btn-sm rounded-pill px-3 mt-lg-1 create-new-btn dropdown-toggle" href="#" id="navbarCreateNewDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            {{ __('message.create_new') }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end create-new-menu" aria-labelledby="navbarCreateNewDropdown">
+            @can('diet-add')
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('diet.create') }}">
+                <span class="create-new-icon">🥗</span>
+                <span>{{ __('message.diet') }}</span>
+              </a>
+            </li>
+            @endcan
+            @can('workout-add')
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('workout.create') }}">
+                <span class="create-new-icon">🏋️</span>
+                <span>{{ __('message.resistance') }}</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('fitness-plan.create') }}">
+                <span class="create-new-icon">🚴</span>
+                <span>{{ __('message.fitness') }}</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('mobility-plan.create') }}">
+                <span class="create-new-icon">🧘</span>
+                <span>{{ __('message.mobility') }}</span>
+              </a>
+            </li>
+            @endcan
+            @can('subadmin-add')
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('subadmin.create') }}">
+                <span class="create-new-icon">👤</span>
+                <span>{{ __('message.team_member') }}</span>
+              </a>
+            </li>
+            @endcan
+            @can('subscription-add')
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="#" data-modal-form="form" data-size="small" data--href="{{ route('subscription.create') }}" data-app-title="{{ __('message.assign_package') }}">
+                <span class="create-new-icon">📄</span>
+                <span>{{ __('message.invoice') }}</span>
+              </a>
+            </li>
+            @endcan
+            @can('classschedule-add')
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('classschedule.create') }}">
+                <span class="create-new-icon">📅</span>
+                <span>{{ __('message.calendar') }}</span>
+              </a>
+            </li>
+            @else
+            <li>
+              <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('classschedule.index') }}">
+                <span class="create-new-icon">📅</span>
+                <span>{{ __('message.calendar') }}</span>
+              </a>
+            </li>
+            @endcan
+          </ul>
         </li>
         <li class="nav-item dropdown notification-dropdown">
           <a class="nav-link notification-link" href="#" id="navbarNotificationDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">

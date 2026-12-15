@@ -12,11 +12,12 @@ class WorkoutDay extends Model implements HasMedia
 {
     use HasFactory,InteractsWithMedia;
     
-    protected $fillable = [ 'workout_id', 'name', 'weekday', 'sequence', 'is_rest'];
+    protected $fillable = [ 'workout_id', 'week_number', 'week_name', 'name', 'name_ar', 'name_en', 'weekday', 'sequence', 'is_rest'];
 
     protected $casts = [
         'is_rest'       => 'integer',
         'workout_id'    => 'integer',
+        'week_number'   => 'integer',
         'sequence'      => 'integer',
     ];
     
@@ -30,9 +31,17 @@ class WorkoutDay extends Model implements HasMedia
         return $this->hasMany(WorkoutDayExercise::class, 'workout_day_id', 'id');
     }
 
+    public function sections()
+    {
+        return $this->hasMany(WorkoutDaySection::class, 'workout_day_id', 'id')->orderBy('sequence');
+    }
+
     protected static function boot() {
         parent::boot();
         static::deleted(function ($row) {
+            $row->sections()->each(function ($section) {
+                $section->delete();
+            });
             $row->workoutDayExercise()->delete();
         });
     }

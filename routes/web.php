@@ -27,6 +27,38 @@ use App\Http\Controllers\LevelController;
 use App\Http\Controllers\BodyPartController;
 use App\Http\Controllers\ClassScheduleController;
 use App\Http\Controllers\WorkoutController;
+use App\Http\Controllers\WorkoutSectionController;
+use App\Http\Controllers\ResistanceTechniqueController;
+use App\Http\Controllers\ResistanceCategoryController;
+use App\Http\Controllers\ResistanceKeyController;
+use App\Http\Controllers\FitnessCategoryController;
+use App\Http\Controllers\MobilityCategoryController;
+use App\Http\Controllers\InjureController;
+use App\Http\Controllers\ClientInjuryController;
+use App\Http\Controllers\ClientReminderController;
+use App\Http\Controllers\ClientGroupController;
+use App\Http\Controllers\ClientTypeController;
+use App\Http\Controllers\CallTypeController;
+use App\Http\Controllers\ReminderTypeController;
+use App\Http\Controllers\ClientAppRequestController;
+use App\Http\Controllers\ClientGeneralFileController;
+use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\ClientCheckInController;
+use App\Http\Controllers\ClientObservationController;
+use App\Http\Controllers\ClientInbodyController;
+use App\Http\Controllers\PlanEndController;
+use App\Http\Controllers\ClientWeightLogController;
+use App\Http\Controllers\ClientMedicalCaseController;
+use App\Http\Controllers\CheckInTypeController;
+use App\Http\Controllers\CheckInLabelController;
+use App\Http\Controllers\CheckInQuestionController;
+use App\Http\Controllers\CheckInFormController;
+use App\Http\Controllers\CheckInController;
+use App\Http\Controllers\CheckInAnswerController;
+use App\Http\Controllers\ExerciseJointController;
+use App\Http\Controllers\ExerciseMovementController;
+use App\Http\Controllers\WorkoutSettingsController;
 use App\Http\Controllers\ExerciseController;
 use App\Http\Controllers\VideoGalleryController;
 use App\Http\Controllers\FoodController;
@@ -119,10 +151,63 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
 
     // Users Module
     Route::resource('users', UserController::class)->except(['show']);
+    Route::post('users/{id}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
     Route::get('download-user-report/{fileType?}', [UserController::class, 'downloadUserReport'])->where('fileType', 'xlsx|xls|csv|ods|html')->name('download.user.report');
     Route::get('download-user-report-pdf', [UserController::class, 'downloadUserReportPdf'])->name('download.user.report.pdf');
     Route::get('search-client', [UserController::class, 'searchClient'])->name('user.search');
     Route::get('users/{id}/{tab?}/', [UserController::class, 'show'])->name('users.show');
+    Route::post('users/{id}/toggle-blacklist', [UserController::class, 'toggleBlacklist'])->name('users.toggle-blacklist');
+    Route::post('users/{user}/observations', [ClientObservationController::class, 'store'])->name('client-observation.store');
+    Route::put('users/{user}/observations/{id}', [ClientObservationController::class, 'update'])->name('client-observation.update');
+    Route::delete('users/{user}/observations/{id}', [ClientObservationController::class, 'destroy'])->name('client-observation.destroy');
+    Route::post('users/{user}/inbody', [ClientInbodyController::class, 'store'])->name('client-inbody.store');
+    Route::delete('users/{user}/inbody/{id}', [ClientInbodyController::class, 'destroy'])->name('client-inbody.destroy');
+    Route::post('users/{user}/weight-log', [ClientWeightLogController::class, 'store'])->name('client-weight-log.store');
+    Route::delete('users/{user}/weight-log/{id}', [ClientWeightLogController::class, 'destroy'])->name('client-weight-log.destroy');
+    Route::resource('client-reminder', ClientReminderController::class)->except(['show']);
+    Route::resource('client-group', ClientGroupController::class)->except(['show']);
+    Route::resource('client-type', ClientTypeController::class)->except(['show']);
+    Route::resource('call-type', CallTypeController::class)->except(['show']);
+    Route::resource('reminder-type', ReminderTypeController::class)->except(['show']);
+    Route::resource('client-general-file', ClientGeneralFileController::class)->except(['show']);
+    Route::resource('client-app-request', ClientAppRequestController::class)->except(['show']);
+    Route::post('client-app-request/{id}/mark-read', [ClientAppRequestController::class, 'markRead'])->name('client-app-request.mark-read');
+    Route::get('follow-up', [FollowUpController::class, 'index'])->name('follow-up.index');
+    Route::post('follow-up/{user}/send', [FollowUpController::class, 'send'])->name('follow-up.send');
+    Route::post('follow-up/note', [FollowUpController::class, 'storeNote'])->name('follow-up.note.store');
+    Route::post('follow-up/call', [FollowUpController::class, 'storeCall'])->name('follow-up.call.store');
+    Route::get('follow-up/{user}/calls', [FollowUpController::class, 'calls'])->name('follow-up.calls');
+    Route::delete('follow-up/{follow_up}', [FollowUpController::class, 'destroy'])->name('follow-up.destroy');
+
+    Route::get('appointment', [AppointmentController::class, 'index'])->name('appointment.index');
+    Route::get('appointment/events', [AppointmentController::class, 'events'])->name('appointment.events');
+    Route::get('appointment/next', [AppointmentController::class, 'next'])->name('appointment.next');
+    Route::get('appointment/available', [AppointmentController::class, 'available'])->name('appointment.available');
+    Route::get('appointment/report', [AppointmentController::class, 'report'])->name('appointment.report');
+    Route::post('appointment', [AppointmentController::class, 'store'])->name('appointment.store');
+    Route::put('appointment/{appointment}', [AppointmentController::class, 'update'])->name('appointment.update');
+    Route::delete('appointment/{appointment}', [AppointmentController::class, 'destroy'])->name('appointment.destroy');
+
+    Route::resource('check-in-type', CheckInTypeController::class)->except(['show']);
+    Route::resource('check-in-label', CheckInLabelController::class)->except(['show']);
+    Route::resource('check-in-question', CheckInQuestionController::class)->except(['show']);
+    Route::resource('check-in-form', CheckInFormController::class)->except(['show']);
+    Route::resource('check-in', CheckInController::class)->except(['show']);
+    Route::get('check-in-answer-export', [CheckInAnswerController::class, 'export'])->name('check-in-answer.export');
+    Route::resource('check-in-answer', CheckInAnswerController::class)->only(['index', 'destroy']);
+
+    Route::get('client-check-in/all', [ClientCheckInController::class, 'all'])->name('client-check-in.all');
+    Route::get('client-check-in/quick', [ClientCheckInController::class, 'quick'])->name('client-check-in.quick');
+    Route::get('client-check-in/{tab?}', [ClientCheckInController::class, 'client'])->name('client-check-in.client')->where('tab', 'submitted|upcoming|unsubmitted');
+    Route::post('client-check-in', [ClientCheckInController::class, 'store'])->name('client-check-in.store');
+    Route::post('client-check-in/{id}/mark-submitted', [ClientCheckInController::class, 'markSubmitted'])->name('client-check-in.mark-submitted');
+    Route::delete('client-check-in/{id}', [ClientCheckInController::class, 'destroy'])->name('client-check-in.destroy');
+    Route::post('client-medical-case', [ClientMedicalCaseController::class, 'store'])->name('client-medical-case.store');
+
+    Route::get('plan-end/upcoming', [PlanEndController::class, 'upcoming'])->name('plan-end.upcoming');
+    Route::get('plan-end/submitted', [PlanEndController::class, 'submitted'])->name('plan-end.submitted');
+    Route::get('plan-end/settings', [PlanEndController::class, 'settings'])->name('plan-end.settings');
+    Route::post('plan-end/settings', [PlanEndController::class, 'updateSettings'])->name('plan-end.settings.update');
 
     Route::resource('equipment', EquipmentController::class);
 
@@ -181,6 +266,26 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
 
     Route::post('workoutdays-exercise-delete', [ WorkoutController::class , 'workoutDaysExerciseDelete'])->name('workoutdays.exercise.delete');
 
+    Route::get('workout-settings', [WorkoutSettingsController::class, 'index'])->name('workout-settings.index');
+    Route::post('workout-settings', [WorkoutSettingsController::class, 'update'])->name('workout-settings.update');
+
+    Route::resource('resistance-technique', ResistanceTechniqueController::class)->except(['show']);
+    Route::resource('resistance-category', ResistanceCategoryController::class)->except(['show']);
+    Route::resource('resistance-key', ResistanceKeyController::class)->except(['show']);
+    Route::resource('fitness-category', FitnessCategoryController::class)->except(['show']);
+    Route::resource('mobility-category', MobilityCategoryController::class)->except(['show']);
+    Route::resource('injure', InjureController::class)->except(['show']);
+    Route::resource('client-injury', ClientInjuryController::class)->except(['show']);
+    Route::get('client-injury-export', [ClientInjuryController::class, 'export'])->name('client-injury.export');
+    Route::resource('exercise-joint', ExerciseJointController::class)->except(['show']);
+    Route::resource('exercise-movement', ExerciseMovementController::class)->except(['show']);
+    Route::get('fitness-plan', [WorkoutController::class, 'fitnessIndex'])->name('fitness-plan.index');
+    Route::get('fitness-plan/create', [WorkoutController::class, 'fitnessCreate'])->name('fitness-plan.create');
+    Route::get('fitness-plan/{id}/edit', [WorkoutController::class, 'fitnessEdit'])->name('fitness-plan.edit');
+    Route::get('mobility-plan', [WorkoutController::class, 'mobilityIndex'])->name('mobility-plan.index');
+    Route::get('mobility-plan/create', [WorkoutController::class, 'mobilityCreate'])->name('mobility-plan.create');
+    Route::get('mobility-plan/{id}/edit', [WorkoutController::class, 'mobilityEdit'])->name('mobility-plan.edit');
+
     Route::resource('post', PostController::class);
 
     //product
@@ -188,9 +293,6 @@ Route::group(['middleware' => [ 'auth', 'useractive' ]], function () {
     Route::resource('productcategory',ProductCategoryController::class);
 
     Route::resource('package',PackageController::class);
-    Route::get('package-exercise-data/{id}', [PackageController::class, 'getExerciseData'])->name('package.exercise.data');
-    Route::get('admin/package-full-data/{id}', [PackageController::class, 'getPackageFullData'])->name('package.full-data');
-
     Route::post('remove-file',[ HomeController::class, 'removeFile' ])->name('remove.file');
 
     Route::get('setting/{page?}', [ SettingController::class, 'settings'])->name('setting.index');
@@ -284,6 +386,9 @@ Route::group(['prefix' => 'errors'], function() {
 //Extra Page Route
 Route::get('privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy.policy');
 Route::get('terms-condition', [HomeController::class, 'termsCondition'])->name('terms.condition');
+
+// Workout PDF deep link: open exercise video (same source as the mobile app)
+Route::get('app/exercise/{id}/video', [ExerciseController::class, 'appVideo'])->name('app.exercise.video');
 
 Route::post('post-delete/{id}',[ CommunityController::class, 'deletePosting'])->name('postdelete');
 

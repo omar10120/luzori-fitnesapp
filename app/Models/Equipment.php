@@ -15,19 +15,42 @@ class Equipment extends Model implements HasMedia
     use HasFactory, InteractsWithMedia;
     use HasSlug;
 
-    protected $fillable = [ 'title', 'slug', 'status' ];
+    protected $fillable = ['title', 'name_ar', 'name_en', 'slug', 'status'];
 
-    public function getSlugOptions() : SlugOptions
+    public function getSlugOptions(): SlugOptions
     {
         return SlugOptions::create()
-                    ->generateSlugsFrom('title')
-                    ->saveSlugsTo('slug')
-                    ->doNotGenerateSlugsOnUpdate();
+            ->generateSlugsFrom(function ($model) {
+                return $model->name_en ?: ($model->title ?: 'equipment');
+            })
+            ->saveSlugsTo('slug')
+            ->doNotGenerateSlugsOnUpdate();
     }
 
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');  
+        return $query->where('status', 'active');
     }
-    
+
+    public function getDisplayNameAttribute(): string
+    {
+        $locale = app()->getLocale();
+
+        if ($locale === 'ar' && $this->name_ar) {
+            return $this->name_ar;
+        }
+
+        return $this->name_en ?: ($this->title ?: $this->name_ar ?: '');
+    }
+
+    protected static function booted()
+    {
+        static::saving(function (Equipment $equipment) {
+            $equipment->title = $equipment->name_en
+                ?: ($equipment->name_ar ?: $equipment->title);
+            if (!$equipment->status) {
+                $equipment->status = 'active';
+            }
+        });
+    }
 }

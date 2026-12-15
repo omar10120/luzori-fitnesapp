@@ -16,15 +16,44 @@ class Workout extends Model implements HasMedia
     use HasFactory, InteractsWithMedia;
     use HasSlug;
 
-    protected $fillable = [ 'user_id', 'title', 'slug', 'description', 'status', 'workout_type_id', 'level_id', 'is_premium', 'visibility', 'price' ];
+    protected $fillable = [ 'user_id', 'title', 'slug', 'description', 'status', 'workout_type_id', 'level_id', 'is_premium', 'visibility', 'price', 'plan_type', 'is_free', 'fitness_category_id', 'mobility_category_id', 'duration_days' ];
 
     protected $casts = [
-        'workout_type_id'   => 'integer',
-        'level_id'          => 'integer',
-        'is_premium'        => 'integer',
-        'user_id'           => 'integer',
-        'price'             => 'float',
+        'workout_type_id'       => 'integer',
+        'level_id'              => 'integer',
+        'is_premium'            => 'integer',
+        'user_id'               => 'integer',
+        'price'                 => 'float',
+        'is_free'               => 'boolean',
+        'fitness_category_id'   => 'integer',
+        'mobility_category_id'  => 'integer',
+        'duration_days'         => 'integer',
     ];
+
+    public function getEndsAtAttribute()
+    {
+        $days = (int) ($this->duration_days ?: $this->workoutDay()->count());
+        if ($days <= 0 || !$this->created_at) {
+            return null;
+        }
+
+        return $this->created_at->copy()->addDays($days);
+    }
+
+    public function fitnessCategory()
+    {
+        return $this->belongsTo(FitnessCategory::class, 'fitness_category_id', 'id');
+    }
+
+    public function mobilityCategory()
+    {
+        return $this->belongsTo(MobilityCategory::class, 'mobility_category_id', 'id');
+    }
+
+    public function scopePlanType($query, string $type = 'resistance')
+    {
+        return $query->where('plan_type', $type);
+    }
 
     public function workouttype()
     {

@@ -57,7 +57,7 @@
                                                 <a href="javascript:void(0)" data-href="{{ route('layout_page') }}?page=mobile-config" data-target=".paste_here" class="nav-link {{$page=='mobile-config'?'active':''}}"  data-toggle="tabajax" rel="tooltip"> {{ __('message.mobile_config') }}</a>
                                             </li>
                                             <li class="nav-item">
-                                                <a href="javascript:void(0)" data-href="{{ route('layout_page') }}?page=mail-setting" data-target=".paste_here" class="nav-link {{ $page == 'mail-setting' ?' active' : '' }}" data-toggle="tabajax" rel="tooltip"> {{ __('message.mail_settings') }}</a>
+                                                <a href="javascript:void(0)" data-href="{{ route('layout_page') }}?page=mail-setting" data-target=".paste_here" class="nav-link {{ $page == 'mail-setting' ?' active' : '' }}" data-toggle="tabajax" rel="tooltip"> {{ __('message.smtp_settings') }}</a>
                                             </li>
                                             @if (Module::has('Frontend') && Module::isEnabled('Frontend'))
                                                 <li class="nav-item">

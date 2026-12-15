@@ -3,117 +3,72 @@
 namespace App\DataTables;
 
 use App\Models\Package;
-use Yajra\DataTables\Html\Button;
+use App\Traits\DataTableTrait;
 use Yajra\DataTables\Html\Column;
 use Yajra\DataTables\Services\DataTable;
-
-use App\Traits\DataTableTrait;
 
 class PackageDataTable extends DataTable
 {
     use DataTableTrait;
-    /**
-     * Build DataTable class.
-     *
-     * @param mixed $query Results from query() method.
-     * @return \Yajra\DataTables\DataTableAbstract
-     */
+
     public function dataTable($query)
     {
         return datatables()
             ->eloquent($query)
+            ->editColumn('status', function ($query) {
+                $status = $query->status === 'active' ? 'primary' : 'warning';
 
-            ->editColumn('status', function($query) {
-                $status = 'warning';
-                switch ($query->status) {
-                    case 'active':
-                        $status = 'primary';
-                        break;
-                    case 'inactive':
-                        $status = 'warning';
-                        break;
-                }
                 return '<span class="text-capitalize badge bg-'.$status.'">'.$query->status.'</span>';
             })
-            ->editColumn('diet.title', function($query) {
-                return optional($query->diet)->title ?? '-';
+            ->editColumn('duration_unit', function ($package) {
+                return match ($package->duration_unit) {
+                    'monthly' => __('message.monthly'),
+                    'yearly' => __('message.yearly'),
+                    default => $package->duration_unit,
+                };
             })
-            ->editColumn('advice.name', function($query) {
-                return optional($query->advice)->name ?? '-';
+            ->addColumn('price', function ($package) {
+                return getPriceFormat($package->price);
             })
-            ->editColumn('exercise.title', function($query) {
-                return optional($query->exercise)->title ?? '-';
+            ->editColumn('can_edit_workout', function ($package) {
+                return $package->can_edit_workout ? __('message.yes') : __('message.no');
             })
-            ->editColumn('duration_unit', function($package) {
-                switch ($package->duration_unit) {
-                    case 'monthly':
-                        $duration_unit = __('message.monthly');
-                        break;
-                    case 'yearly':
-                        $duration_unit = __('message.yearly');
-                        break;
-                    default:
-                        $duration_unit = $package->duration_unit;
-                        break;
-                }
-                return $duration_unit;
+            ->editColumn('includes_follow_up', function ($package) {
+                return $package->includes_follow_up ? __('message.with_follow_up') : __('message.without_follow_up');
             })
-            ->addColumn('price', function($price){             
-                $price = getPriceFormat($price->price);
-                return $price;
+            ->editColumn('workout_programs_limit', function ($package) {
+                return $package->workout_programs_limit ?? '-';
             })
-            ->addColumn('follow_up_price', function($package) {
-                return getPriceFormat($package->follow_up_price);
+            ->editColumn('diet_programs_limit', function ($package) {
+                return $package->diet_programs_limit ?? '-';
             })
-            ->addColumn('food_recognition_limit', function($package) {
-                return $package->food_recognition_limit;
-            })
-            
-            ->editColumn('created_at', function ($query) {
-                return dateAgoFormate($query->created_at, true);
-            })
-            ->editColumn('updated_at', function ($query) {
-                return dateAgoFormate($query->updated_at, true);
-            })
-            ->addColumn('action', function($package){
+            ->addColumn('action', function ($package) {
                 $id = $package->id;
-                return view('package.action',compact('package','id'))->render();
+
+                return view('package.action', compact('package', 'id'))->render();
             })
             ->addIndexColumn()
             ->order(function ($query) {
                 if (request()->has('order')) {
                     $order = request()->order[0];
                     $column_index = $order['column'];
-
                     $column_name = 'id';
                     $direction = 'desc';
-                    if( $column_index != 0) {
+                    if ($column_index != 0) {
                         $column_name = request()->columns[$column_index]['data'];
                         $direction = $order['dir'];
                     }
-    
                     $query->orderBy($column_name, $direction);
                 }
             })
-            ->rawColumns(['action','status']);
+            ->rawColumns(['action', 'status']);
     }
 
-    /**
-     * Get query source of dataTable.
-     *
-     * @param \App\Models\Package $model
-     * @return \Illuminate\Database\Eloquent\Builder
-     */
     public function query(Package $model)
     {
         return $model->newQuery();
     }
 
-    /**
-     * Get columns.
-     *
-     * @return array
-     */
     protected function getColumns()
     {
         return [
@@ -124,21 +79,18 @@ class PackageDataTable extends DataTable
             ['data' => 'name', 'name' => 'name', 'title' => __('message.name')],
             ['data' => 'duration', 'name' => 'duration', 'title' => __('message.duration')],
             ['data' => 'duration_unit', 'name' => 'duration_unit', 'title' => __('message.duration_unit')],
-            // ['data' => 'diet.title', 'name' => 'diet.title', 'title' => __('message.diet'), 'orderable' => false],
-            // ['data' => 'advice.name', 'name' => 'advice.name', 'title' => __('message.advice'), 'orderable' => false],
-            // ['data' => 'exercise.title', 'name' => 'exercise.title', 'title' => __('message.exercise'), 'orderable' => false],
             ['data' => 'price', 'name' => 'price', 'title' => __('message.price')],
-            ['data' => 'follow_up_price', 'name' => 'follow_up_price', 'title' => __('message.follow_up_price')],
-            ['data' => 'food_recognition_limit', 'name' => 'food_recognition_limit', 'title' => __('message.food_recognition_limit')],
+            ['data' => 'workout_programs_limit', 'name' => 'workout_programs_limit', 'title' => __('message.workout_programs_limit')],
+            ['data' => 'diet_programs_limit', 'name' => 'diet_programs_limit', 'title' => __('message.diet_programs_limit')],
+            Column::computed('can_edit_workout')->title(__('message.can_edit_workout'))->searchable(false)->orderable(false),
+            Column::computed('includes_follow_up')->title(__('message.includes_follow_up'))->searchable(false)->orderable(false),
             ['data' => 'status', 'name' => 'status', 'title' => __('message.status')],
-            ['data' => 'created_at', 'name' => 'created_at', 'title' => __('message.created_at')],
-            ['data' => 'updated_at', 'name' => 'updated_at', 'title' => __('message.updated_at')],
             Column::computed('action')
-                  ->exportable(false)
-                  ->printable(false)
-                  ->title(__('message.action'))
-                  ->width(60)
-                  ->addClass('text-center hide-search'),
+                ->exportable(false)
+                ->printable(false)
+                ->title(__('message.action'))
+                ->width(60)
+                ->addClass('text-center hide-search'),
         ];
     }
 }

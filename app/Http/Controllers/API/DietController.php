@@ -91,6 +91,10 @@ class DietController extends Controller
 
     public function storeCustomDiet(Request $request)
     {
+        if (packageProgramLimitReached('diet', auth()->id())) {
+            return json_message_response(__('message.package_limit_reached', ['form' => __('message.diet')]), 422);
+        }
+
         $validated = $request->validate($this->customDietRules());
 
         $diet = Diet::create([

@@ -1,16 +1,24 @@
 @foreach($items as $item)
     <?php
-    if ($item->hasChildren()){
-        if ($item->children()->where('isActive', true)->first() !== null){
-            $active = 'active';
-        } else {
-            $active = '';
+    $menuItemIsActiveTree = function ($menuItem) use (&$menuItemIsActiveTree) {
+        if ($menuItem->isActive) {
+            return true;
         }
+        if (!$menuItem->hasChildren()) {
+            return false;
+        }
+        foreach ($menuItem->children() as $child) {
+            if ($menuItemIsActiveTree($child)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    if ($item->hasChildren()) {
+        $active = $menuItemIsActiveTree($item) ? 'active' : '';
     } else {
-        $active = '';
-        if( $item->isActive == 'true' ) {
-            $active = 'active';
-        }
+        $active = ($item->isActive == 'true' || $item->isActive === true) ? 'active' : '';
     }
     ?>
     <li class="nav-item" @lm_attrs($item) @if($item->hasChildren()) @endif @lm_endattrs>
@@ -30,7 +38,7 @@
             <span class="item-name">{!! $item->title !!}</span>
         @endif
         @if($item->hasChildren())
-            <ul class="sub-nav collapse {{ $active != '' ? 'show' : '' }}" id="{!! str_replace('#','',$item->url()) !!}" data-bs-parent="#sidebar">
+            <ul class="sub-nav collapse {{ $active != '' ? 'show' : '' }}" id="{!! str_replace('#','',$item->url()) !!}" @if(!$item->parent) data-bs-parent="#sidebar" @endif>
                 @include(config('laravel-menu.views.bootstrap-items'),array('items' => $item->children()))
             </ul>
         @endif

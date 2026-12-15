@@ -14,6 +14,8 @@
                     </svg></i>')
             ->link->attr([ 'class' => activeRoute(route('dashboard')) ? 'nav-link active' : 'nav-link' ]);
 
+        $dotIconClient = '<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>';
+
         $menu->add('<span class="item-name">'.__('message.user').'</span>', ['class' => ''])
             ->prepend('<i class="icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -27,15 +29,147 @@
             ->link->attr(['class' => 'nav-link' ])
             ->href('#user');
 
-            $menu->user->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.user')]).'</span>', ['route' => 'users.index'])
+            $menu->user->add('<span class="item-name">'.__('message.clients').'</span>', ['route' => 'users.index'])
                 ->data('permission', 'user-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('users.index')) || request()->routeIs('users.show')  ? 'nav-link active' : 'nav-link']);
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => activeRoute(route('users.index')) || request()->routeIs('users.show') || request()->routeIs('users.create') || request()->routeIs('users.edit') ? 'nav-link active' : 'nav-link']);
 
-            $menu->user->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.user')]).'</span>', ['route' => 'users.create'])
-                ->data('permission', [ 'user-add', 'user-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => request()->routeIs('users.create') || request()->routeIs('users.edit') ? 'nav-link active' : 'nav-link']);
+            $menu->user->add('<span class="item-name">'.__('message.calendar').'</span>', ['class' => ''])
+                ->nickname('client_calendar')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#client_calendar');
+
+                $menu->client_calendar->add('<span class="item-name">'.__('message.appointments').'</span>', ['route' => 'appointment.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('appointment.index') || request()->routeIs('appointment.events') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_calendar->add('<span class="item-name">'.__('message.next_appointments').'</span>', ['route' => 'appointment.next'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('appointment.next') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_calendar->add('<span class="item-name">'.__('message.appointments_report').'</span>', ['route' => 'appointment.report'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('appointment.report') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_calendar->add('<span class="item-name">'.__('message.available_appointments').'</span>', ['route' => 'appointment.available'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('appointment.available') ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.follow_up').'</span>', ['route' => 'follow-up.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => request()->routeIs('follow-up.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.client_check_ins').'</span>', ['class' => ''])
+                ->nickname('client_check_ins_menu')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#client_check_ins_menu');
+
+                $menu->client_check_ins_menu->add('<span class="item-name">'.__('message.all_check_ins').'</span>', ['route' => 'client-check-in.all'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-check-in.all') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_check_ins_menu->add('<span class="item-name">'.__('message.quick_view').'</span>', ['route' => 'client-check-in.quick'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-check-in.quick') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_check_ins_menu->add('<span class="item-name">'.__('message.client_check_ins').'</span>', ['url' => route('client-check-in.client', ['tab' => 'submitted'])])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-check-in.client') ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.ended_plans').'</span>', ['class' => ''])
+                ->nickname('ended_plans_menu')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#ended_plans_menu');
+
+                $menu->ended_plans_menu->add('<span class="item-name">'.__('message.upcoming').'</span>', ['route' => 'plan-end.upcoming'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('plan-end.upcoming') ? 'nav-link active' : 'nav-link']);
+
+                $menu->ended_plans_menu->add('<span class="item-name">'.__('message.submitted').'</span>', ['route' => 'plan-end.submitted'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('plan-end.submitted') ? 'nav-link active' : 'nav-link']);
+
+                $menu->ended_plans_menu->add('<span class="item-name">'.__('message.settings').'</span>', ['route' => 'plan-end.settings'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('plan-end.settings') ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.client_app_requests').'</span>', ['class' => ''])
+                ->nickname('client_app_requests')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#client_app_requests');
+
+                $menu->client_app_requests->add('<span class="item-name">'.__('message.request_type_workout').'</span>', ['url' => route('client-app-request.index', ['request_type' => 'workout'])])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-app-request.*') && request('request_type') === 'workout' ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_app_requests->add('<span class="item-name">'.__('message.request_type_diet').'</span>', ['url' => route('client-app-request.index', ['request_type' => 'diet'])])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-app-request.*') && request('request_type') === 'diet' ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.client_reminders').'</span>', ['class' => ''])
+                ->nickname('client_reminders_menu')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#client_reminders_menu');
+
+                $menu->client_reminders_menu->add('<span class="item-name">'.__('message.all_reminders').'</span>', ['route' => 'client-reminder.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-reminder.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_reminders_menu->add('<span class="item-name">'.__('message.reminder_types').'</span>', ['route' => 'reminder-type.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('reminder-type.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->user->add('<span class="item-name">'.__('message.client_settings').'</span>', ['class' => ''])
+                ->nickname('client_settings')
+                ->data('permission', 'user-list')
+                ->prepend($dotIconClient)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#client_settings');
+
+                $menu->client_settings->add('<span class="item-name">'.__('message.client_types').'</span>', ['route' => 'client-type.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-type.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_settings->add('<span class="item-name">'.__('message.client_groups').'</span>', ['route' => 'client-group.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-group.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_settings->add('<span class="item-name">'.__('message.client_general_files').'</span>', ['route' => 'client-general-file.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('client-general-file.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->client_settings->add('<span class="item-name">'.__('message.call_types').'</span>', ['route' => 'call-type.index'])
+                    ->data('permission', 'user-list')
+                    ->prepend($dotIconClient)
+                    ->link->attr(['class' => request()->routeIs('call-type.*') ? 'nav-link active' : 'nav-link']);
 
         $menu->add('<span class="item-name">'.__('message.sub_admin').'</span>', ['class' => ''])
             ->prepend('<i class="icon">
@@ -70,65 +204,25 @@
                      ->link->attr(['class' => activeRoute(route('admin-login-history.index')) || request()->routeIs('admin-login-history.index') ? 'nav-link active' : 'nav-link']);
             }
 
+        $dotIcon = '<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>';
+
+        // Temporarily hidden standalone modules (moved under Workout)
+        if (false) {
         $menu->add('<span class="item-name">'.__('message.equipment').'</span>', ['class' => ''])
-            ->prepend('<i class="icon">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M8.32031 12.1982L12.2003 8.31823M15.3043 11.4222L11.4243 15.3023" stroke="currentColor" stroke-width="1.5"/>
-                        <path d="M3.43157 15.6193C2.52737 14.7151 2.07528 14.263 2.0108 13.7109C1.9964 13.5877 1.9964 13.4632 2.0108 13.3399C2.07528 12.7879 2.52737 12.3358 3.43156 11.4316C4.33575 10.5274 4.78785 10.0753 5.33994 10.0108C5.46318 9.9964 5.58768 9.9964 5.71092 10.0108C6.26301 10.0753 6.71511 10.5274 7.6193 11.4316L12.5684 16.3807C13.4726 17.2849 13.9247 17.737 13.9892 18.2891C14.0036 18.4123 14.0036 18.5368 13.9892 18.6601C13.9247 19.2122 13.4726 19.6642 12.5684 20.5684C11.6642 21.4726 11.2122 21.9247 10.6601 21.9892C10.5368 22.0036 10.4123 22.0036 10.2891 21.9892C9.73699 21.9247 9.28489 21.4726 8.3807 20.5684L3.43157 15.6193Z" stroke="currentColor" stroke-width="1.5"/>
-                        <path d="M11.4316 7.6193C10.5274 6.71511 10.0753 6.26301 10.0108 5.71092C9.9964 5.58768 9.9964 5.46318 10.0108 5.33994C10.0753 4.78785 10.5274 4.33576 11.4316 3.43156C12.3358 2.52737 12.7879 2.07528 13.3399 2.0108C13.4632 1.9964 13.5877 1.9964 13.7109 2.0108C14.263 2.07528 14.7151 2.52737 15.6193 3.43156L20.5684 8.3807C21.4726 9.28489 21.9247 9.73699 21.9892 10.2891C22.0036 10.4123 22.0036 10.5368 21.9892 10.6601C21.9247 11.2122 21.4726 11.6642 20.5684 12.5684C19.6642 13.4726 19.2122 13.9247 18.6601 13.9892C18.5368 14.0036 18.4123 14.0036 18.2891 13.9892C17.737 13.9247 17.2849 13.4726 16.3807 12.5684L11.4316 7.6193Z" stroke="currentColor" stroke-width="1.5"/>
-                        <path d="M18.0195 2.49805L21.1235 5.60206" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M2.49609 18.0181L5.6001 21.1221" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg></i>')
-            ->nickname('equipment')
+            ->nickname('equipment_old')
             ->data('permission', 'equipment-list')
             ->link->attr(['class' => 'nav-link' ])
-            ->href('#equipment');
+            ->href('#equipment_old');
+        }
 
-            $menu->equipment->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.equipment')]).'</span>', ['route' => 'equipment.index'])
-                ->data('permission', 'equipment-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('equipment.index')) ? 'nav-link active' : 'nav-link']);
-
-            $menu->equipment->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.equipment')]).'</span>', ['route' => 'equipment.create'])
-                ->data('permission', [ 'equipment-add', 'equipment-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('equipment.create')) || request()->routeIs('equipment.edit') ? 'nav-link active' : 'nav-link']);
-
-        // Temporarily hidden: Exercise module UI (list moved into Exercise List / video gallery)
+        // Temporarily hidden: Exercise module UI (list moved into Exercises library)
         if (false) {
         $menu->add('<span class="item-name">'.__('message.exercise').'</span>', ['class' => ''])
-            ->prepend('<i class="icon">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M14.1009 2.64567C14.1009 3.69258 13.2522 4.54134 12.2051 4.54134C11.1581 4.54134 10.3093 3.69258 10.3093 2.64567C10.3093 1.59876 11.1581 0.75 12.2051 0.75C13.2522 0.75 14.1009 1.59876 14.1009 2.64567Z" stroke="currentColor" stroke-width="1.5"/>
-                    <path d="M1.99902 8.50402V7.00612C1.99902 6.58326 2.3459 6.24263 2.76869 6.25032L12.3933 6.4253L22.2071 6.25007C22.6298 6.24252 22.9765 6.58311 22.9765 7.00587V8.50402C22.9765 8.92151 22.6381 9.25995 22.2206 9.25995H16.4162C15.9408 9.25995 15.5834 9.69361 15.6742 10.1603L17.9978 22.0998C18.0886 22.5664 17.7312 23.0001 17.2558 23.0001H16.2843C15.9478 23.0001 15.6518 22.7777 15.5582 22.4544L13.6852 15.9867C13.5916 15.6635 13.2956 15.4411 12.9591 15.4411H11.8413C11.4983 15.4411 11.1983 15.672 11.1105 16.0036L9.40821 22.4375C9.32047 22.7691 9.02045 23.0001 8.67743 23.0001H7.70562C7.23489 23.0001 6.87864 22.5745 6.96149 22.1111L9.10041 10.1489C9.18326 9.68555 8.82701 9.25995 8.35628 9.25995H2.75495C2.33746 9.25995 1.99902 8.92151 1.99902 8.50402Z" stroke="currentColor" stroke-width="1.5"/>
-                    </svg></i>')
             ->nickname('exercise')
             ->data('permission', 'exercise-list')
             ->link->attr(['class' => 'nav-link' ])
             ->href('#exercise');
-
-            $menu->exercise->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.exercise')]).'</span>', ['route' => 'exercise.index'])
-                ->data('permission', 'exercise-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('exercise.index')) ? 'nav-link active' : 'nav-link']);
-
-            $menu->exercise->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.exercise')]).'</span>', ['route' => 'exercise.create'])
-                ->data('permission', [ 'exercise-add', 'exercise-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('exercise.create')) || request()->routeIs('exercise.edit') ? 'nav-link active' : 'nav-link']);
         }
-
-        $menu->add('<span class="item-name">'.__('message.video_gallery').'</span>', ['route' => 'videogallery.index'])
-            ->prepend('<i class="icon">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M22 15V9C22 4 20 2 15 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22H15C20 22 22 20 22 15Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M2.52002 7.11011H21.48" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M8.52002 2.11011V6.97011" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M15.48 2.11011V6.52011" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M9.75 14.4501V13.2501C9.75 11.7101 10.84 11.0801 12.17 11.8501L13.21 12.4501L14.25 13.0501C15.58 13.8201 15.58 15.0801 14.25 15.8501L13.21 16.4501L12.17 17.0501C10.84 17.8201 9.75 17.1901 9.75 15.6501V14.4501V14.4501Z" stroke="currentColor" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg></i>')
-            ->data('permission', 'videogallery-list')
-            ->link->attr(['class' => activeRoute(route('videogallery.index')) || request()->routeIs('videogallery.*') ? 'nav-link active' : 'nav-link']);
 
         $menu->add('<span class="item-name">'.__('message.workout').'</span>', ['class' => ''])
             ->prepend('<i class="icon">
@@ -145,20 +239,173 @@
             ->link->attr(['class' => 'nav-link' ])
             ->href('#workout');
 
-            $menu->workout->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.workout')]).'</span>', ['route' => 'workout.index'])
+            // Resistance
+            $menu->workout->add('<span class="item-name">'.__('message.resistance').'</span>', ['class' => ''])
+                ->nickname('wo_resistance')
                 ->data('permission', 'workout-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('workout.index')) ? 'nav-link active' : 'nav-link']);
+                ->prepend($dotIcon)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#wo_resistance');
 
-            $menu->workout->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.workout')]).'</span>', ['route' => 'workout.create'])
-                ->data('permission', [ 'workout-add', 'workout-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('workout.create')) || request()->routeIs('workout.edit') ? 'nav-link active' : 'nav-link']);
+                $menu->wo_resistance->add('<span class="item-name">'.__('message.resistance_plans').'</span>', ['route' => 'workout.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('workout.index', 'workout.create', 'workout.edit', 'workout.store', 'workout.update') && !request()->routeIs('fitness-plan.*', 'mobility-plan.*') ? 'nav-link active' : 'nav-link']);
 
-            $menu->workout->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.workouttype')]).'</span>', ['route' => 'workouttype.index'])
-                ->data('permission', 'workouttype-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => request()->routeIs('workouttype.*') ? 'nav-link active' : 'nav-link']);
+                $menu->wo_resistance->add('<span class="item-name">'.__('message.resistance_techniques').'</span>', ['route' => 'resistance-technique.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('resistance-technique.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_resistance->add('<span class="item-name">'.__('message.resistance_categories').'</span>', ['route' => 'resistance-category.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('resistance-category.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_resistance->add('<span class="item-name">'.__('message.resistance_keys').'</span>', ['route' => 'resistance-key.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('resistance-key.*') ? 'nav-link active' : 'nav-link']);
+
+            // Fitness
+            $menu->workout->add('<span class="item-name">'.__('message.fitness').'</span>', ['class' => ''])
+                ->nickname('wo_fitness')
+                ->data('permission', 'workout-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#wo_fitness');
+
+                $menu->wo_fitness->add('<span class="item-name">'.__('message.fitness_plans').'</span>', ['route' => 'fitness-plan.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('fitness-plan.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_fitness->add('<span class="item-name">'.__('message.fitness_categories').'</span>', ['route' => 'fitness-category.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('fitness-category.*') ? 'nav-link active' : 'nav-link']);
+
+            // Mobility
+            $menu->workout->add('<span class="item-name">'.__('message.mobility').'</span>', ['class' => ''])
+                ->nickname('wo_mobility')
+                ->data('permission', 'workout-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#wo_mobility');
+
+                $menu->wo_mobility->add('<span class="item-name">'.__('message.mobility_plans').'</span>', ['route' => 'mobility-plan.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('mobility-plan.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_mobility->add('<span class="item-name">'.__('message.mobility_categories').'</span>', ['route' => 'mobility-category.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('mobility-category.*') ? 'nav-link active' : 'nav-link']);
+
+            // Injures
+            $menu->workout->add('<span class="item-name">'.__('message.injures').'</span>', ['class' => ''])
+                ->nickname('wo_injures')
+                ->data('permission', 'workout-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#wo_injures');
+
+                $menu->wo_injures->add('<span class="item-name">'.__('message.client_injuries').'</span>', ['route' => 'client-injury.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('client-injury.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_injures->add('<span class="item-name">'.__('message.injures').'</span>', ['route' => 'injure.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('injure.*') ? 'nav-link active' : 'nav-link']);
+
+            // Exercises library
+            $menu->workout->add('<span class="item-name">'.__('message.exercises_library').'</span>', ['class' => ''])
+                ->nickname('wo_ex_library')
+                ->data('permission', 'workout-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => 'nav-link'])
+                ->href('#wo_ex_library');
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_videos').'</span>', ['route' => 'videogallery.index'])
+                    ->data('permission', 'videogallery-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('videogallery.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_tools').'</span>', ['route' => 'equipment.index'])
+                    ->data('permission', 'equipment-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('equipment.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_muscles').'</span>', ['route' => 'bodypart.index'])
+                    ->data('permission', 'bodyparts-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('bodypart.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_types').'</span>', ['route' => 'workouttype.index'])
+                    ->data('permission', 'workouttype-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('workouttype.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_joints').'</span>', ['route' => 'exercise-joint.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('exercise-joint.*') ? 'nav-link active' : 'nav-link']);
+
+                $menu->wo_ex_library->add('<span class="item-name">'.__('message.exercise_movements').'</span>', ['route' => 'exercise-movement.index'])
+                    ->data('permission', 'workout-list')
+                    ->prepend($dotIcon)
+                    ->link->attr(['class' => request()->routeIs('exercise-movement.*') ? 'nav-link active' : 'nav-link']);
+
+            // Workout Settings
+            $menu->workout->add('<span class="item-name">'.__('message.workout_settings').'</span>', ['route' => 'workout-settings.index'])
+                ->data('permission', 'workout-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('workout-settings.*') ? 'nav-link active' : 'nav-link']);
+
+        $menu->add('<span class="item-name">'.__('message.forms').'</span>', ['class' => ''])
+            ->prepend('<i class="icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M8 4H6C4.89543 4 4 4.89543 4 6V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V6C20 4.89543 19.1046 4 18 4H16" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M8 4C8 2.89543 8.89543 2 10 2H14C15.1046 2 16 2.89543 16 4C16 5.10457 15.1046 6 14 6H10C8.89543 6 8 5.10457 8 4Z" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M8 10H16M8 14H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg></i>')
+            ->nickname('forms')
+            ->data('permission', 'user-list')
+            ->link->attr(['class' => 'nav-link'])
+            ->href('#forms');
+
+            $menu->forms->add('<span class="item-name">'.__('message.check_ins').'</span>', ['route' => 'check-in.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in.*') && !request()->routeIs('check-in-form.*', 'check-in-type.*', 'check-in-label.*', 'check-in-question.*', 'check-in-answer.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->forms->add('<span class="item-name">'.__('message.check_in_forms').'</span>', ['route' => 'check-in-form.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in-form.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->forms->add('<span class="item-name">'.__('message.check_in_ques_ans').'</span>', ['route' => 'check-in-answer.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in-answer.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->forms->add('<span class="item-name">'.__('message.questions').'</span>', ['route' => 'check-in-question.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in-question.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->forms->add('<span class="item-name">'.__('message.check_in_types').'</span>', ['route' => 'check-in-type.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in-type.*') ? 'nav-link active' : 'nav-link']);
+
+            $menu->forms->add('<span class="item-name">'.__('message.labels').'</span>', ['route' => 'check-in-label.index'])
+                ->data('permission', 'user-list')
+                ->prepend($dotIcon)
+                ->link->attr(['class' => request()->routeIs('check-in-label.*') ? 'nav-link active' : 'nav-link']);
 
         $menu->add('<span class="item-name">'.__('message.diet').'</span>', ['class' => ''])
             ->prepend('<i class="icon">
@@ -242,49 +489,20 @@
                 ->link->attr(['class' => request()->routeIs('program.create') || request()->routeIs('program.edit') ? 'nav-link active' : 'nav-link']); 
 
             */    
+        // Level & Bodypart moved under Workout (Workout Settings / Exercises library)
+        if (false) {
         $menu->add('<span class="item-name">'.__('message.level').'</span>', ['class' => ''])
-            ->prepend('<i class="icon">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M3 22H21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M3 11C3 10.0572 3 9.58579 3.29289 9.29289C3.58579 9 4.05719 9 5 9C5.94281 9 6.41421 9 6.70711 9.29289C7 9.58579 7 10.0572 7 11V17C7 17.9428 7 18.4142 6.70711 18.7071C6.41421 19 5.94281 19 5 19C4.05719 19 3.58579 19 3.29289 18.7071C3 18.4142 3 17.9428 3 17V11Z" stroke="currentColor" stroke-width="1.5"/>
-                        <path d="M10 7C10 6.05719 10 5.58579 10.2929 5.29289C10.5858 5 11.0572 5 12 5C12.9428 5 13.4142 5 13.7071 5.29289C14 5.58579 14 6.05719 14 7V17C14 17.9428 14 18.4142 13.7071 18.7071C13.4142 19 12.9428 19 12 19C11.0572 19 10.5858 19 10.2929 18.7071C10 18.4142 10 17.9428 10 17V7Z" stroke="currentColor" stroke-width="1.5"/>
-                        <path d="M17 4C17 3.05719 17 2.58579 17.2929 2.29289C17.5858 2 18.0572 2 19 2C19.9428 2 20.4142 2 20.7071 2.29289C21 2.58579 21 3.05719 21 4V17C21 17.9428 21 18.4142 20.7071 18.7071C20.4142 19 19.9428 19 19 19C18.0572 19 17.5858 19 17.2929 18.7071C17 18.4142 17 17.9428 17 17V4Z" stroke="currentColor" stroke-width="1.5"/>
-                    </svg></i>')
             ->nickname('level')
             ->data('permission', 'level-list')
             ->link->attr(['class' => 'nav-link' ])
             ->href('#level');
 
-            $menu->level->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.level')]).'</span>', ['route' => 'level.index'])
-                ->data('permission', 'level-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('level.index')) ? 'nav-link active' : 'nav-link']);
-
-            $menu->level->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.level')]).'</span>', ['route' => 'level.create'])
-                ->data('permission', [ 'level-add', 'level-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => request()->routeIs('level.create') || request()->routeIs('level.edit') ? 'nav-link active' : 'nav-link']);
-
         $menu->add('<span class="item-name">'.__('message.bodypart').'</span>', ['class' => ''])
-                ->prepend('<i class="icon">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M6.38892 13.1614C8.22254 12.0779 12.9999 11.0891 16.6405 14.8096" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                            <path d="M2 10.5588C5.1153 10.2051 6.39428 10.6706 8.75105 12.2516M15.5021 13.7518L13.8893 6.66258C13.8186 6.35178 13.4791 6.18556 13.1902 6.32034L10.3819 7.6308C10.1384 7.74442 9.85788 7.75857 9.61117 7.65213C8.87435 7.33425 8.38405 6.97152 7.86685 6.31394C7.61986 5.99992 7.54201 5.5868 7.62818 5.19668C7.87265 4.0899 8.12814 3.34462 8.62323 2.31821C8.70119 2.15659 8.86221 2.05093 9.04141 2.04171C11.0466 1.93856 12.3251 2.01028 14.2625 2.44371C14.5804 2.51485 14.8662 2.69558 15.0722 2.948C19.8635 8.8193 21.3943 11.9968 21.9534 16.6216C21.9872 16.9004 21.8964 17.1818 21.7073 17.3895C17.6861 21.8064 14.7759 22.3704 8.75105 20.0604C6.65624 21.5587 5.07425 21.8624 2.25004 21.3106" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg></i>')
                 ->nickname('bodypart')
                 ->data('permission', 'bodyparts-list')
                 ->link->attr(['class' => 'nav-link' ])
                 ->href('#bodypart');
-
-            $menu->bodypart->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.bodypart')]).'</span>', ['route' => 'bodypart.index'])
-                ->data('permission', 'bodyparts-list')
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => activeRoute(route('bodypart.index')) ? 'nav-link active' : 'nav-link']);
-
-            $menu->bodypart->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.bodypart')]).'</span>', ['route' => 'bodypart.create'])
-                ->data('permission', [ 'bodyparts-add', 'bodyparts-edit'])
-                ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
-                ->link->attr(['class' => request()->routeIs('bodypart.create') || request()->routeIs('bodypart.edit') ? 'nav-link active' : 'nav-link']);
+        }
 
         $menu->add('<span class="item-name">'.__('message.product').'</span>', ['class' => ''])
                 ->prepend('<i class="icon">
@@ -348,7 +566,7 @@
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => request()->routeIs('tags.*') ? 'nav-link active' : 'nav-link']);
 
-              $menu->add('<span class="item-name">'.__('message.program').'</span>', ['class' => ''])
+              $menu->add('<span class="item-name">'.__('message.packages').'</span>', ['class' => ''])
                 ->prepend('<i class="icon">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <rect x="4.75" y="1.75" width="14.5" height="20.5" rx="1.25" stroke="currentColor" stroke-width="1.5"/>
@@ -362,12 +580,12 @@
                 ->link->attr(['class' => 'nav-link' ])
                 ->href('#package');
 
-            $menu->package->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.program')]).'</span>', ['route' => 'package.index'])
+            $menu->package->add('<span class="item-name">'.__('message.list_form_title',['form' => __('message.packages')]).'</span>', ['route' => 'package.index'])
                 ->data('permission', 'package-list')
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => activeRoute(route('package.index')) ? 'nav-link active' : 'nav-link']);
 
-            $menu->package->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.program')]).'</span>', ['route' => 'package.create'])
+            $menu->package->add('<span class="item-name">'.__('message.add_form_title',['form' => __('message.packages')]).'</span>', ['route' => 'package.create'])
                 ->data('permission', [ 'package-add', 'package-edit'])
                 ->prepend('<i class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="10" viewBox="0 0 24 24" fill="currentColor"><g><circle cx="12" cy="12" r="8" fill="currentColor"></circle></g></svg></i>')
                 ->link->attr(['class' => request()->routeIs('package.create') || request()->routeIs('package.edit') ? 'nav-link active' : 'nav-link']);

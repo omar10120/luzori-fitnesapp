@@ -18,7 +18,7 @@ class EquipmentController extends Controller
      */
     public function index(EquipmentDataTable $dataTable)
     {
-        $pageTitle = __('message.list_form_title',['form' => __('message.equipment')] );
+        $pageTitle = __('message.exercise_tools');
         $auth_user = AuthHelper::authSession();
         if( !$auth_user->can('equipment-list') ) {
             $message = __('message.permission_denied_for_account');
@@ -26,7 +26,9 @@ class EquipmentController extends Controller
         }
         $assets = ['data-table'];
 
-        $headerAction = $auth_user->can('equipment-add') ? '<a href="'.route('equipment.create').'" class="btn btn-sm btn-primary" role="button">'.__('message.add_form_title', [ 'form' => __('message.equipment')]).'</a>' : '';
+        $headerAction = $auth_user->can('equipment-add')
+            ? '<a href="'.route('equipment.create').'" class="btn btn-sm btn-dark" role="button">+ '.__('message.create').'</a>'
+            : '';
 
         return $dataTable->render('global.datatable', compact('pageTitle', 'auth_user', 'assets', 'headerAction'));
     }
@@ -43,7 +45,7 @@ class EquipmentController extends Controller
             return redirect()->back()->withErrors($message);
         }
 
-        $pageTitle = __('message.add_form_title',[ 'form' => __('message.equipment')]);
+        $pageTitle = __('message.add_form_title', ['form' => __('message.exercise_tools')]);
 
         return view('equipment.form', compact('pageTitle'));
     }
@@ -61,11 +63,13 @@ class EquipmentController extends Controller
             return redirect()->back()->withErrors($message);
         }
 
-        $equipment = Equipment::create($request->all());
+        $equipment = Equipment::create($request->only(['name_ar', 'name_en', 'title', 'status']));
 
-        storeMediaFile($equipment,$request->equipment_image, 'equipment_image'); 
+        if ($request->hasFile('equipment_image')) {
+            storeMediaFile($equipment, $request->file('equipment_image'), 'equipment_image');
+        }
 
-        return redirect()->route('equipment.index')->withSuccess(__('message.save_form', ['form' => __('message.equipment')]));
+        return redirect()->route('equipment.index')->withSuccess(__('message.save_form', ['form' => __('message.exercise_tools')]));
     }
 
     /**
@@ -93,9 +97,9 @@ class EquipmentController extends Controller
         }
 
         $data = Equipment::findOrFail($id);
-        $pageTitle = __('message.update_form_title',[ 'form' => __('message.equipment') ]);
+        $pageTitle = __('message.update_form_title', ['form' => __('message.exercise_tools')]);
 
-        return view('equipment.form', compact('data','id','pageTitle'));
+        return view('equipment.form', compact('data', 'id', 'pageTitle'));
     }
 
     /**
@@ -113,21 +117,14 @@ class EquipmentController extends Controller
         }
 
         $equipment = Equipment::findOrFail($id);
+        $equipment->fill($request->only(['name_ar', 'name_en', 'title', 'status']))->save();
 
-        // Equipment data...
-        $equipment->fill($request->all())->update();
-
-        // Save equipment image...
-        if (isset($request->equipment_image) && $request->equipment_image != null) {
+        if ($request->hasFile('equipment_image')) {
             $equipment->clearMediaCollection('equipment_image');
             $equipment->addMediaFromRequest('equipment_image')->toMediaCollection('equipment_image');
         }
 
-        if(auth()->check()){
-            return redirect()->route('equipment.index')->withSuccess(__('message.update_form',['form' => __('message.equipment')]));
-        }
-        return redirect()->back()->withSuccess(__('message.update_form',['form' => __('message.equipment') ] ));
-
+        return redirect()->route('equipment.index')->withSuccess(__('message.update_form', ['form' => __('message.exercise_tools')]));
     }
 
     /**
@@ -145,12 +142,12 @@ class EquipmentController extends Controller
 
         $equipment = Equipment::findOrFail($id);
         $status = 'errors';
-        $message = __('message.not_found_entry', ['name' => __('message.equipment')]);
+        $message = __('message.not_found_entry', ['name' => __('message.exercise_tools')]);
 
-        if($equipment != '') {
+        if ($equipment != '') {
             $equipment->delete();
             $status = 'success';
-            $message = __('message.delete_form', ['form' => __('message.equipment')]);
+            $message = __('message.delete_form', ['form' => __('message.exercise_tools')]);
         }
 
         if(request()->ajax()) {

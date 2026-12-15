@@ -9,16 +9,36 @@ class Package extends Model
 {
     use HasFactory;
 
-    protected $fillable=[ 'name', 'duration_unit', 'duration', 'price', 'description', 'status', 'diet_id', 'advice_id', 'exercise_id', 'follow_up_price', 'food_recognition_limit' ];
-    
+    protected $fillable = [
+        'name',
+        'duration_unit',
+        'duration',
+        'price',
+        'description',
+        'status',
+        'diet_id',
+        'advice_id',
+        'exercise_id',
+        'follow_up_price',
+        'food_recognition_limit',
+        'can_edit_workout',
+        'includes_follow_up',
+        'workout_programs_limit',
+        'diet_programs_limit',
+    ];
+
     protected $casts = [
-        'duration'      => 'integer',
-        'price'         => 'double',
+        'duration' => 'integer',
+        'price' => 'double',
         'follow_up_price' => 'double',
         'food_recognition_limit' => 'integer',
         'diet_id' => 'integer',
         'advice_id' => 'integer',
         'exercise_id' => 'integer',
+        'can_edit_workout' => 'boolean',
+        'includes_follow_up' => 'boolean',
+        'workout_programs_limit' => 'integer',
+        'diet_programs_limit' => 'integer',
     ];
     public function diet()
     {

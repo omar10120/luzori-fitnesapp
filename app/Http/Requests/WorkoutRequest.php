@@ -32,16 +32,12 @@ class WorkoutRequest extends FormRequest
             'level_id' => 'nullable|exists:levels,id',
             'workout_type_id' => 'nullable|exists:workout_types,id',
             'status' => 'required|in:active,inactive',
+            'plan_type' => 'nullable|in:resistance,fitness,mobility',
+            'is_free' => 'nullable|boolean',
+            'fitness_category_id' => 'nullable|exists:fitness_categories,id',
+            'mobility_category_id' => 'nullable|exists:mobility_categories,id',
             'workout_image' => 'nullable|image|mimes:jpg,jpeg,png,webp',
-            'days' => 'required|array|min:1',
-            'days.*.name' => 'required|string|max:255',
-            'days.*.weekday' => 'nullable|string|max:50',
-            'days.*.is_rest' => 'nullable|in:0,1',
-            'days.*.exercises' => 'nullable|array',
-            'days.*.exercises.*.video_gallery_id' => 'nullable|exists:video_galleries,id',
-            'days.*.exercises.*.exercise_id' => 'nullable|exists:exercises,id',
-            'days.*.exercises.*.duration' => 'nullable|string|max:20',
-            'days.*.exercises.*.sets' => 'nullable|array',
+            'weeks_json' => 'required|string',
         ];
     }
 

@@ -52,6 +52,11 @@ class DietController extends Controller
             return redirect()->back()->withErrors(__('message.permission_denied_for_account'));
         }
 
+        $userId = $request->user_id ?: null;
+        if ($userId && packageProgramLimitReached('diet', $userId)) {
+            return redirect()->back()->withInput()->withErrors(__('message.package_limit_reached', ['form' => __('message.diet')]));
+        }
+
         $diet = DB::transaction(function () use ($request) {
             $diet = Diet::create($this->dietAttributes($request));
             $this->syncMeals($diet, $request->input('meals', []));

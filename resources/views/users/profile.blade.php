@@ -352,6 +352,12 @@
             <a href="{{ route('users.show', [$data->id  , 'subscription']) }}" id="pills- subscription-tab-fill" role="tab" class="nav-link {{ 'subscription' == $type ? 'active' : '' }}" aria-controls="pills-subscription" aria-selected="{{ 'subscription' == $type ? true : false }}"> {{ __('message.subscription') }}</a>
         </li>
         <li class="nav-item">
+            <a href="{{ route('users.show', [$data->id  , 'workout-history']) }}" role="tab" class="nav-link {{ 'workout-history' == $type ? 'active' : '' }}"> {{ __('message.workout_history') }}</a>
+        </li>
+        <li class="nav-item">
+            <a href="{{ route('users.show', [$data->id  , 'diet-history']) }}" role="tab" class="nav-link {{ 'diet-history' == $type ? 'active' : '' }}"> {{ __('message.diet_history') }}</a>
+        </li>
+        <li class="nav-item">
             <a href="{{ route('users.show', [$data->id  , 'matrix']) }}" id="pills- matrix-tab-fill" role="tab" class="nav-link {{ 'matrix' == $type ? 'active' : '' }}" aria-controls="pills-matrix" aria-selected="{{ 'matrix' == $type ? true : false }}"> {{ __('message.matrix') }}</a>
         </li> 
         <li class="nav-item">
@@ -573,13 +579,71 @@
     </div>
 @endif
 @if ($type == 'subscription')
+    @if(!empty($activePackage))
+        <div class="row mb-3">
+            <div class="col-lg-12">
+                <div class="card card-block">
+                    <div class="card-header">
+                        <h4 class="card-title mb-0">{{ __('message.current_package') }}</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 mb-2">
+                                <small class="text-muted d-block">{{ __('message.package') }}</small>
+                                <strong>{{ $activePackage->name }}</strong>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <small class="text-muted d-block">{{ __('message.duration') }}</small>
+                                <strong>{{ $activePackage->duration }} {{ __('message.'.$activePackage->duration_unit) }}</strong>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <small class="text-muted d-block">{{ __('message.price') }}</small>
+                                <strong>{{ getPriceFormat($activePackage->price) }}</strong>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <small class="text-muted d-block">{{ __('message.includes_follow_up') }}</small>
+                                <strong>{{ $activePackage->includes_follow_up ? __('message.with_follow_up') : __('message.without_follow_up') }}</strong>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <small class="text-muted d-block">{{ __('message.can_edit_workout') }}</small>
+                                <strong>{{ $activePackage->can_edit_workout ? __('message.yes') : __('message.no') }}</strong>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <small class="text-muted d-block">{{ __('message.workout_programs_limit') }}</small>
+                                <strong>{{ $activePackage->workout_programs_limit ?? '-' }}</strong>
+                            </div>
+                            <div class="col-md-3 mb-2">
+                                <small class="text-muted d-block">{{ __('message.diet_programs_limit') }}</small>
+                                <strong>{{ $activePackage->diet_programs_limit ?? '-' }}</strong>
+                            </div>
+                            @if(!empty($activeSubscription))
+                                <div class="col-md-3 mb-2">
+                                    <small class="text-muted d-block">{{ __('message.subscription_end_date') }}</small>
+                                    <strong>{{ $activeSubscription->subscription_end_date }}</strong>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
     <div class="row">
         <div class="col-lg-12">
             <div class="card card-block">
-                <div class="card-header d-flex justify-content-between">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <div class="header-title">
                         <h4 class="card-title mb-0">{{ __('message.list_form_title', [ 'form' => __('message.subscription_history') ]) }}</h4>
                     </div>
+                    @can('subscription-add')
+                        <a href="#" class="btn btn-sm btn-dark"
+                            data-modal-form="form"
+                            data-size="small"
+                            data--href="{{ route('subscription.create', ['user_id' => $data->id]) }}"
+                            data-app-title="{{ __('message.assign_package') }}">
+                            + {{ __('message.assign_package') }}
+                        </a>
+                    @endcan
                 </div>
                 <div class="card-body">
                     {{ $dataTable->table(['class' => 'table  w-100'],false) }}
@@ -587,6 +651,85 @@
             </div>
         </div>
     </div>
+@endif
+
+@if ($type == 'workout-history')
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card card-block">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="card-title mb-0">{{ __('message.workout_history') }}</h4>
+                    @can('workout-add')
+                        <a href="{{ route('workout.create', ['user_id' => $data->id]) }}" class="btn btn-sm btn-primary">
+                            {{ __('message.add_form_title', ['form' => __('message.workout')]) }}
+                        </a>
+                    @endcan
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive mt-4">
+                        <table class="table table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('message.title') }}</th>
+                                    <th>{{ __('message.workout_days') }}</th>
+                                    <th>{{ __('message.status') }}</th>
+                                    <th>{{ __('message.action') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="workout-history-data"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        $(function () {
+            $.get("{{ route('get.assignworkoutlist') }}", { user_id: "{{ $data->id }}" }, function (res) {
+                $('#workout-history-data').html(res.data || '');
+            });
+        });
+    </script>
+@endif
+
+@if ($type == 'diet-history')
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card card-block">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="card-title mb-0">{{ __('message.diet_history') }}</h4>
+                    @can('diet-add')
+                        <a href="{{ route('diet.create', ['user_id' => $data->id]) }}" class="btn btn-sm btn-primary">
+                            {{ __('message.add_form_title', ['form' => __('message.diet')]) }}
+                        </a>
+                    @endcan
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive mt-4">
+                        <table class="table table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('message.title') }}</th>
+                                    <th>{{ __('message.diet_days') }}</th>
+                                    <th>{{ __('message.ends_at') }}</th>
+                                    <th>{{ __('message.calories') }}</th>
+                                    <th>{{ __('message.action') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="diet-history-data"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        $(function () {
+            $.get("{{ route('get.assigndietlist') }}", { user_id: "{{ $data->id }}" }, function (res) {
+                $('#diet-history-data').html(res.data || '');
+            });
+        });
+    </script>
 @endif
 
 @if ($type == 'matrix')

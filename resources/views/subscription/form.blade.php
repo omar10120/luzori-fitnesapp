@@ -3,7 +3,7 @@
     <div class="row">
         <div class="form-group col-md-12">
             {{ html()->label(__('message.user').' <span class="text-danger">*</span>')->class('form-control-label') }}
-            {{ html()->select('user_id[]', $users ?? [], old('user_id'))
+            {{ html()->select('user_id[]', $users ?? [], old('user_id', $selectedUserIds ?? []))
                 ->class('select2js-modal form-group')
                 ->attribute('data-placeholder', __('message.select_name', ['select' => __('message.user')]))
                 ->attribute('required', 'required')

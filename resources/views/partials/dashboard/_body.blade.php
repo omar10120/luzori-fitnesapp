@@ -24,6 +24,9 @@
 @include('partials.dashboard._scripts')
 @include('partials.dashboard._dynamic_script')
 @include('partials.dashboard._app_toast')
+@auth
+    @include('partials.client-crm-modals')
+@endauth
 <div class="modal fade" id="formModal">
 <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">

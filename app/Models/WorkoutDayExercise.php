@@ -9,14 +9,15 @@ class WorkoutDayExercise extends Model
 {
     use HasFactory;
 
-    protected $fillable = [ 'workout_id', 'workout_day_id','exercise_id', 'video_gallery_id', 'sets', 'sequence', 'duration'];
+    protected $fillable = [ 'workout_id', 'workout_day_id', 'workout_day_section_id', 'exercise_id', 'video_gallery_id', 'sets', 'sequence', 'duration'];
 
     protected $casts = [
-        'workout_id'        => 'integer',
-        'workout_day_id'    => 'integer',
-        'exercise_id'       => 'integer',
-        'video_gallery_id'  => 'integer',
-        'sequence'          => 'integer',
+        'workout_id'              => 'integer',
+        'workout_day_id'          => 'integer',
+        'workout_day_section_id'  => 'integer',
+        'exercise_id'             => 'integer',
+        'video_gallery_id'        => 'integer',
+        'sequence'                => 'integer',
     ];
 
     public function getSetsAttribute($value)
@@ -45,6 +46,11 @@ class WorkoutDayExercise extends Model
     public function videoGallery()
     {
         return $this->belongsTo(VideoGallery::class, 'video_gallery_id', 'id');
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(WorkoutDaySection::class, 'workout_day_section_id', 'id');
     }
 
     public function scopeFindWorkoutDayExercise($query, $workout_id = null, $workout_day_id = null, $exercise_id = null) {

@@ -19,6 +19,16 @@ class VideoGalleryRequest extends FormRequest
         $rules = [
             'name' => 'nullable|string|max:255',
             'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,webp',
+            'equipment_ids' => 'nullable|array',
+            'equipment_ids.*' => 'integer|exists:equipment,id',
+            'bodypart_ids' => 'nullable|array',
+            'bodypart_ids.*' => 'integer|exists:body_parts,id',
+            'workout_type_ids' => 'nullable|array',
+            'workout_type_ids.*' => 'integer|exists:workout_types,id',
+            'injury_ids' => 'nullable|array',
+            'injury_ids.*' => 'integer|exists:injures,id',
+            'joint_ids' => 'nullable|array',
+            'joint_ids.*' => 'integer|exists:exercise_joints,id',
         ];
 
         if ($method === 'post') {

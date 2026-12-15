@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\DataTables\ExerciseDataTable;
 use App\Models\Exercise;
+use App\Models\VideoGallery;
 use App\Helpers\AuthHelper;
 use App\Models\BodyPart;
 use App\Http\Requests\ExerciseRequest;
@@ -259,5 +260,47 @@ class ExerciseController extends Controller
         }
 
         return redirect()->back()->with($status,$message);
+    }
+
+    /**
+     * Public deep link used by workout PDFs: open the same exercise video the app shows.
+     */
+    public function appVideo(Request $request, $id)
+    {
+        $videoUrl = null;
+
+        if ($request->boolean('gallery') || $request->get('gallery') == '1') {
+            $gallery = VideoGallery::find($id);
+            $videoUrl = $gallery?->video_url;
+        }
+
+        if (!$videoUrl) {
+            $exercise = Exercise::find($id);
+            if ($exercise) {
+                if (!empty($exercise->video_url)) {
+                    $videoUrl = $exercise->video_url;
+                } elseif ($exercise->video_gallery_id) {
+                    $gallery = VideoGallery::find($exercise->video_gallery_id);
+                    $videoUrl = $gallery?->video_url;
+                } elseif (getMediaFileExit($exercise, 'exercise_video')) {
+                    $videoUrl = getSingleMedia($exercise, 'exercise_video', null);
+                }
+            }
+        }
+
+        if (!$videoUrl) {
+            $gallery = VideoGallery::find($id);
+            $videoUrl = $gallery?->video_url;
+        }
+
+        if ($videoUrl) {
+            if (!preg_match('#^https?://#i', $videoUrl)) {
+                $videoUrl = url($videoUrl);
+            }
+
+            return redirect()->away($videoUrl);
+        }
+
+        abort(404, 'Video not found');
     }
 }

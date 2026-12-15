@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use App\Console\Commands\CheckSubscription;
 use App\Console\Commands\SendQuotes;
+use App\Console\Commands\SendPlanEndForms;
 use Carbon\Carbon;
 
 class Kernel extends ConsoleKernel
@@ -18,6 +19,7 @@ class Kernel extends ConsoleKernel
     protected $commands = [
         CheckSubscription::class,
         SendQuotes::class,
+        SendPlanEndForms::class,
     ];
 
     /**
@@ -29,6 +31,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('check:subscription')->daily();
+        $schedule->command('plan-end:send')->hourly();
         $time = SettingData ('QUOTE', 'QUOTE_TIME') ?? '05:00';
         $timezone = SettingData ('string', 'timezone') ?? config('app.timezone');
         

@@ -442,6 +442,65 @@ function getPriceFormat($price)
 
     return $price;
 }
+
+function userActivePackage($userId)
+{
+    if (!$userId) {
+        return null;
+    }
+
+    $subscription = \App\Models\Subscription::with('package')
+        ->where('user_id', $userId)
+        ->where('status', config('constant.SUBSCRIPTION_STATUS.ACTIVE'))
+        ->latest('id')
+        ->first();
+
+    return $subscription?->package;
+}
+
+function packageProgramLimitReached(string $type, $userId): bool
+{
+    $package = userActivePackage($userId);
+    if (!$package) {
+        return false;
+    }
+
+    if ($type === 'workout') {
+        $limit = $package->workout_programs_limit;
+        if ($limit === null) {
+            return false;
+        }
+
+        $owned = \App\Models\Workout::where('user_id', $userId)->count();
+        $assigned = \App\Models\AssignWorkout::where('user_id', $userId)->count();
+
+        return max($owned, $assigned) >= (int) $limit;
+    }
+
+    if ($type === 'diet') {
+        $limit = $package->diet_programs_limit;
+        if ($limit === null) {
+            return false;
+        }
+
+        $owned = \App\Models\Diet::where('user_id', $userId)->count();
+        $assigned = \App\Models\AssignDiet::where('user_id', $userId)->count();
+
+        return max($owned, $assigned) >= (int) $limit;
+    }
+
+    return false;
+}
+
+function packageAllowsWorkoutEdit($userId): bool
+{
+    $package = userActivePackage($userId);
+    if (!$package) {
+        return true;
+    }
+
+    return (bool) $package->can_edit_workout;
+}
 function imageExtention($media)
 {
     $extention = null;

@@ -22,7 +22,7 @@ class User extends Authenticatable implements MustVerifyEmail, HasMedia
      *
      * @var array
      */
-    protected $fillable = [ 'username', 'first_name', 'last_name', 'phone_number', 'status', 'email', 'password', 'gender', 'display_name', 'login_type', 'user_type', 'player_id', 'is_subscribe', 'timezone','last_notification_seen', 'apple_user_identifier' ];
+    protected $fillable = [ 'username', 'first_name', 'last_name', 'phone_number', 'status', 'email', 'password', 'gender', 'display_name', 'note', 'login_type', 'user_type', 'player_id', 'is_subscribe', 'timezone','last_notification_seen', 'apple_user_identifier', 'client_group_id', 'client_type_id', 'created_by', 'is_blacklisted', 'is_verified' ];
 
     /**
      * The attributes that should be hidden for arrays.
@@ -141,6 +141,31 @@ class User extends Authenticatable implements MustVerifyEmail, HasMedia
 
     public function subscriptionPackage(){
         return $this->hasOne(Subscription::class, 'user_id','id')->where('status',config('constant.SUBSCRIPTION_STATUS.ACTIVE'));
+    }
+
+    public function clientGroup()
+    {
+        return $this->belongsTo(ClientGroup::class, 'client_group_id');
+    }
+
+    public function clientType()
+    {
+        return $this->belongsTo(ClientType::class, 'client_type_id');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function observations()
+    {
+        return $this->hasMany(ClientObservation::class, 'user_id');
+    }
+
+    public function followUp()
+    {
+        return $this->hasOne(ClientFollowUp::class, 'user_id');
     }
 
     public function classSchedulePlan(){
